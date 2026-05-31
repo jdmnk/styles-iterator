@@ -59,7 +59,12 @@ export async function startDevServer(input: {
     logPath: path.join(input.logDir, `${input.variantId}.dev.log`),
   });
 
-  await waitForReady(joinUrl(url, input.config.app.healthPath), input.config.app.readinessTimeoutMs);
+  try {
+    await waitForReady(joinUrl(url, input.config.app.healthPath), input.config.app.readinessTimeoutMs);
+  } catch (error) {
+    await process.stop();
+    throw error;
+  }
   return { process, url, port: input.port };
 }
 

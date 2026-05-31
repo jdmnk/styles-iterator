@@ -1,4 +1,5 @@
 import type { AcceptStrategy, SessionManifest } from "../types.js";
+import { nowIso } from "../utils/time.js";
 import { applyCommitDiff, cherryPick, ensureCleanWorktree, squashMerge } from "./git.js";
 import { findVariant, saveSession } from "./session.js";
 
@@ -24,7 +25,9 @@ export async function acceptVariant(input: {
   }
 
   input.manifest.variants = input.manifest.variants.map((item) =>
-    item.id === variant.id ? { ...item, status: item.status, summary: appendAccepted(item.summary, input.strategy) } : item,
+    item.id === variant.id
+      ? { ...item, status: item.status, summary: appendAccepted(item.summary, input.strategy), acceptedAt: nowIso(), acceptedStrategy: input.strategy }
+      : item,
   );
   await saveSession(input.manifest);
   return `Accepted ${variant.id} with ${input.strategy}.`;

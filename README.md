@@ -115,6 +115,8 @@ export default {
 };
 ```
 
+Values inserted into `cursor.command` are shell-quoted automatically, so multiline prompts and model names with spaces are safe in the template form above.
+
 Supported template variables include:
 
 ```text
@@ -164,12 +166,16 @@ The harness starts at `http://127.0.0.1:8787` by default. It shows:
 - all successful variants
 - route selector
 - viewport selector
+- zoom control for fitting large viewports
+- ready-only filtering
 - iframe previews
 - diff stat
 - Cursor summary
-- accept button per committed variant
+- accept button per committed variant with `cherry-pick`, `squash`, or `apply`
 
 Iframes are fast and simple, but some apps block framing with `X-Frame-Options` or CSP. In those cases, use the `Open` link in each card.
+
+When accepting from the live harness, the baseline dev server is stopped before the selected variant is applied so the baseline preview cannot silently change underneath the comparison.
 
 ## Accepting a variant
 

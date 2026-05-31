@@ -11,6 +11,8 @@ export interface ManagedProcess {
   stop: () => Promise<void>;
 }
 
+const managedPids = new Set<number>();
+
 export async function spawnManagedProcess(input: {
   command: string;
   cwd: string;
@@ -35,6 +37,9 @@ export async function spawnManagedProcess(input: {
   void err.close().catch(() => undefined);
 
   if (!child.pid) throw new Error(`Failed to start command: ${input.command}`);
+  managedPids.add(child.pid);
+  child.once("close", () => managedPids.delete(child.pid));
+  child.once("error", () => managedPids.delete(child.pid));
 
   return {
     pid: child.pid,
@@ -47,6 +52,7 @@ export async function spawnManagedProcess(input: {
 
 export async function terminateProcess(pid: number): Promise<void> {
   if (!Number.isFinite(pid) || pid <= 0) return;
+  managedPids.delete(pid);
 
   if (process.platform === "win32") {
     await new Promise<void>((resolve) => {
@@ -66,6 +72,11 @@ export async function terminateProcess(pid: number): Promise<void> {
       return;
     }
   }
+}
+
+export async function terminateManagedProcesses(): Promise<void> {
+  const pids = [...managedPids];
+  await Promise.all(pids.map((pid) => terminateProcess(pid)));
 }
 
 export function isProbablyRunning(pid: number | undefined): boolean {

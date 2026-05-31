@@ -5,6 +5,7 @@ import { getBooleanFlag, getNumberFlag, getRepeatedFlag, getStringFlag } from ".
 import { Logger } from "../utils/logger.js";
 import { assertPortsFree } from "../utils/port.js";
 import { runPool } from "../utils/pool.js";
+import { terminateCommandProcesses } from "../utils/command.js";
 import { nowIso } from "../utils/time.js";
 import { CursorRunner } from "../core/cursor.js";
 import { evaluateGuards } from "../core/guards.js";
@@ -12,11 +13,11 @@ import { acceptVariant } from "../core/accept.js";
 import { changedFiles, createWorktree, ensureCleanWorktree, ensureLocalGitExclude, findGitRoot, hasChanges, stagedChangedFiles, stagedDiffStat, stageAll, commitStaged } from "../core/git.js";
 import { runChecks } from "../core/checks.js";
 import { runPrepareCommand, startDevServer } from "../core/devServer.js";
-import { startHarness } from "../core/harness.js";
+import { startHarness, type HarnessServer } from "../core/harness.js";
 import { createSession, saveSession } from "../core/session.js";
 import { loadRuntimeContext } from "../config.js";
 import type { NormalizedConfig, SessionManifest, Variant } from "../types.js";
-import { terminateProcess } from "../utils/process.js";
+import { terminateManagedProcesses, terminateProcess } from "../utils/process.js";
 
 export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<void> {
   const repoRoot = await findGitRoot(process.cwd());
@@ -32,48 +33,68 @@ export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<
   const promptOverride = argv.positionals.join(" ").trim() || getStringFlag(argv.flags, ["prompt", "p"]);
   const session = await createSession({ repoRoot, config: context.config, configPath: context.configPath, promptOverride });
   const logDir = path.join(session.stateDir, "logs");
+  const termination = installTerminationHandlers(log);
+  let harness: HarnessServer | undefined;
 
-  await assertPortsFree(portsForSession(session, context.config), context.config.harness.host);
-  log.info(`Created session ${session.id}`);
-  log.info(`State: ${session.stateDir}`);
-  log.info(`Worktrees: ${session.worktreeRoot}`);
+  try {
+    await assertPortsFree(portsForSession(session, context.config), context.config.harness.host);
+    log.info(`Created session ${session.id}`);
+    log.info(`State: ${session.stateDir}`);
+    log.info(`Worktrees: ${session.worktreeRoot}`);
 
-  const cursor = new CursorRunner(context.config);
-  await runPool(session.variants, context.config.concurrency, async (variant) => {
-    await generateVariant({ session, variant, config: context.config, cursor, logDir, log: log.child(variant.id) });
-    return variant;
-  });
-
-  await saveSession(session);
-
-  if (getBooleanFlag(argv.flags, ["no-serve"], false)) {
-    log.info("Generation complete. Skipped dev servers and harness because --no-serve was set.");
-    return;
-  }
-
-  await startRuntimeServers({ session, config: context.config, logDir, log });
-  await saveSession(session);
-
-  const harness = await startHarness({
-    config: context.config,
-    getManifest: () => session,
-    onAccept: async (variantId, strategy) => {
-      const message = await acceptVariant({ repoRoot, manifest: session, variantId, strategy });
+    const cursor = new CursorRunner(context.config);
+    try {
+      await runPool(session.variants, context.config.concurrency, async (variant) => {
+        if (termination.requested) throw new Error(`Run interrupted by ${termination.signal ?? "signal"}.`);
+        await generateVariant({ session, variant, config: context.config, cursor, logDir, log: log.child(variant.id) });
+        if (termination.requested) throw new Error(`Run interrupted by ${termination.signal ?? "signal"}.`);
+        return variant;
+      });
+    } catch (error) {
+      if (!termination.requested) throw error;
+      log.warn("Run interrupted. Stopped active commands; worktrees and session metadata are kept.");
       await saveSession(session);
-      return message;
-    },
-  });
-  session.harnessUrl = harness.url;
-  await saveSession(session);
+      return;
+    }
 
-  log.info(`Harness: ${harness.url}`);
-  log.info("Press Ctrl+C to stop dev servers. Worktrees and session metadata are kept for later accept/diff/cleanup.");
+    await saveSession(session);
+    if (termination.requested) return;
 
-  await waitForTermination();
-  await harness.close();
+    if (getBooleanFlag(argv.flags, ["no-serve"], false)) {
+      log.info("Generation complete. Skipped dev servers and harness because --no-serve was set.");
+      return;
+    }
 
-  if (!context.config.harness.persistServersOnExit) {
-    await stopRuntimeServers(session);
+    await startRuntimeServers({ session, config: context.config, logDir, log });
+    await saveSession(session);
+    if (termination.requested) return;
+
+    harness = await startHarness({
+      config: context.config,
+      getManifest: () => session,
+      onAccept: async (variantId, strategy) => {
+        await stopBaselineServerBeforeAccept(session);
+        const message = await acceptVariant({ repoRoot, manifest: session, variantId, strategy });
+        await saveSession(session);
+        return message;
+      },
+    });
+    session.harnessUrl = harness.url;
+    await saveSession(session);
+
+    log.info(`Harness: ${harness.url}`);
+    log.info("Press Ctrl+C to stop dev servers. Worktrees and session metadata are kept for later accept/diff/cleanup.");
+
+    await termination.wait();
+  } finally {
+    termination.dispose();
+    await harness?.close().catch(() => undefined);
+
+    if (!context.config.harness.persistServersOnExit) {
+      await stopRuntimeServers(session);
+    } else {
+      await saveSession(session);
+    }
   }
 }
 
@@ -222,6 +243,27 @@ async function stopRuntimeServers(session: SessionManifest): Promise<void> {
   const pids = [session.baseline?.runtime?.pid, ...session.variants.map((variant) => variant.runtime?.pid)]
     .filter((pid): pid is number => typeof pid === "number");
   await Promise.all(pids.map((pid) => terminateProcess(pid)));
+  if (session.baseline?.runtime) {
+    session.baseline.runtime = undefined;
+    if (session.baseline.status === "ready" || session.baseline.status === "serving") session.baseline.status = "skipped";
+  }
+  for (const variant of session.variants) {
+    if (!variant.runtime) continue;
+    variant.runtime = undefined;
+    if (variant.status === "serving") variant.status = "ready";
+  }
+  await saveSession(session);
+}
+
+async function stopBaselineServerBeforeAccept(session: SessionManifest): Promise<void> {
+  const pid = session.baseline?.runtime?.pid;
+  if (!pid) return;
+  await terminateProcess(pid);
+  if (session.baseline) {
+    session.baseline.runtime = undefined;
+    session.baseline.status = "skipped";
+  }
+  await saveSession(session);
 }
 
 function portsForSession(session: SessionManifest, config: NormalizedConfig): number[] {
@@ -246,10 +288,44 @@ function applyRunOverrides(config: NormalizedConfig, argv: ParsedArgv): void {
   if (routes.length) config.routes = routes;
 }
 
-async function waitForTermination(): Promise<void> {
-  await new Promise<void>((resolve) => {
-    const done = (): void => resolve();
-    process.once("SIGINT", done);
-    process.once("SIGTERM", done);
+function installTerminationHandlers(log: Logger): {
+  readonly requested: boolean;
+  readonly signal: string | undefined;
+  wait: () => Promise<void>;
+  dispose: () => void;
+} {
+  let requested = false;
+  let signal: string | undefined;
+  let resolveWait: () => void = () => undefined;
+  const waitPromise = new Promise<void>((resolve) => {
+    resolveWait = resolve;
   });
+  const onSignal = (received: string): void => {
+    if (requested) return;
+    requested = true;
+    signal = received;
+    process.exitCode = received === "SIGINT" ? 130 : 143;
+    log.warn(`Received ${received}; stopping active commands and servers...`);
+    void terminateCommandProcesses();
+    void terminateManagedProcesses();
+    resolveWait();
+  };
+
+  process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
+
+  return {
+    get requested() {
+      return requested;
+    },
+    get signal() {
+      return signal;
+    },
+    wait: () => waitPromise,
+    dispose: () => {
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
+      resolveWait();
+    },
+  };
 }

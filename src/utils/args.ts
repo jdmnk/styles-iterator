@@ -44,6 +44,23 @@ export function parseArgv(argv: string[]): ParsedArgv {
     }
 
     if (token.startsWith("-") && token.length > 1) {
+      if (token.length === 2) {
+        const next = rest[i + 1];
+        if (next && !next.startsWith("-")) {
+          setFlag(flags, token.slice(1), next);
+          i += 1;
+        } else {
+          setFlag(flags, token.slice(1), true);
+        }
+        continue;
+      }
+
+      const match = token.match(/^-([A-Za-z])=(.+)$/) ?? token.match(/^-([A-Za-z])(.+)$/);
+      if (match?.[1] && match[2] && isValueShortFlag(match[1])) {
+        setFlag(flags, match[1], match[2]);
+        continue;
+      }
+
       const chars = token.slice(1).split("");
       for (const char of chars) setFlag(flags, char, true);
       continue;
@@ -53,6 +70,10 @@ export function parseArgv(argv: string[]): ParsedArgv {
   }
 
   return { command, positionals, flags };
+}
+
+function isValueShortFlag(flag: string): boolean {
+  return new Set(["c", "j", "n", "p", "r", "s"]).has(flag);
 }
 
 function setFlag(flags: Record<string, string | boolean | string[]>, key: string, value: string | boolean): void {

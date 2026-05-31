@@ -24,6 +24,13 @@ export async function writeJson(target: string, value: unknown): Promise<void> {
   await fs.writeFile(target, `${JSON.stringify(value, null, 2)}\n`, "utf8");
 }
 
+export async function writeTextAtomic(target: string, value: string): Promise<void> {
+  await ensureDir(path.dirname(target));
+  const temp = path.join(path.dirname(target), `.${path.basename(target)}.${process.pid}.${Date.now()}.tmp`);
+  await fs.writeFile(temp, value, "utf8");
+  await fs.rename(temp, target);
+}
+
 export async function readJson<T>(target: string): Promise<T> {
   return JSON.parse(await fs.readFile(target, "utf8")) as T;
 }

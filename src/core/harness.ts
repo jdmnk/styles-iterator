@@ -61,13 +61,21 @@ async function handleRequest(
   }
   if (request.method === "POST" && url.pathname === "/api/accept") {
     const body = await readBody(request);
-    const parsed = JSON.parse(body || "{}");
+    const parsed = parseJsonBody(body);
     if (!parsed.variantId) return sendText(response, 400, "variantId is required");
     const message = await input.onAccept(parsed.variantId, parsed.strategy || "cherry-pick");
     return sendText(response, 200, message);
   }
 
   sendText(response, 404, "Not found");
+}
+
+function parseJsonBody(body: string): any {
+  try {
+    return JSON.parse(body || "{}");
+  } catch {
+    return {};
+  }
 }
 
 async function readBody(request: any): Promise<string> {

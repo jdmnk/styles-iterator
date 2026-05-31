@@ -1,6 +1,6 @@
 import * as path from "node:path";
 import type { NormalizedConfig, Variant } from "../types.js";
-import { runCommandVector, runShellCommand, shellQuote } from "../utils/command.js";
+import { renderShellValue, runCommandVector, runShellCommand, shellQuote } from "../utils/command.js";
 import { renderTemplate, renderTemplateList } from "../utils/template.js";
 
 export class CursorRunner {
@@ -19,7 +19,7 @@ export class CursorRunner {
     const logPath = path.join(input.logDir, `${input.variant.id}.cursor.log`);
 
     if (this.config.cursor.command) {
-      const command = renderTemplate(this.config.cursor.command, vars);
+      const command = renderTemplate(this.config.cursor.command, Object.fromEntries(Object.entries(vars).map(([key, value]) => [key, renderShellValue(value)])));
       const result = await runShellCommand(command, {
         cwd: input.variant.worktreePath,
         env: this.config.cursor.env,

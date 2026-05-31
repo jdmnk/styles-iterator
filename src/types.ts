@@ -25,7 +25,7 @@ export interface Viewport {
 export interface CursorConfig {
   /** Executable to run when `command` is not provided. */
   bin?: string;
-  /** Full shell command. Supports {prompt}, {model}, {outputFormat}, {variantId}, {variantName}, {sessionId}. */
+  /** Full shell command. Template values are shell-quoted. Supports {prompt}, {model}, {outputFormat}, {variantId}, {variantName}, {sessionId}. */
   command?: string;
   /** Argument vector used with `bin`. Supports the same templates. */
   args?: string[];
@@ -160,6 +160,8 @@ export interface Variant {
   changedFiles?: string[];
   summary?: string;
   commitSha?: string;
+  acceptedAt?: string;
+  acceptedStrategy?: AcceptStrategy;
   checks?: VariantCheckResult[];
   guard?: VariantGuardResult;
   runtime?: VariantRuntime;

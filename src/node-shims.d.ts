@@ -8,6 +8,7 @@ declare module "node:fs/promises" {
   export function open(path: any, flags?: any, mode?: any): Promise<any>;
   export function readFile(path: any, options?: any): Promise<any>;
   export function readdir(path: any, options?: any): Promise<any[]>;
+  export function rename(oldPath: any, newPath: any): Promise<void>;
   export function rm(path: any, options?: any): Promise<void>;
   export function writeFile(path: any, data: any, options?: any): Promise<void>;
 }

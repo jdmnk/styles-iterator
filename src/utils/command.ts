@@ -3,6 +3,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { CommandResult } from "../types.js";
 import { ensureDir } from "./fs.js";
+import { terminateProcess } from "./process.js";
 
 export interface RunCommandOptions {
   cwd: string;
@@ -13,6 +14,8 @@ export interface RunCommandOptions {
   input?: string;
   detached?: boolean;
 }
+
+const commandPids = new Set<number>();
 
 export async function runShellCommand(command: string, options: RunCommandOptions): Promise<CommandResult> {
   const started = Date.now();
@@ -28,27 +31,21 @@ export async function runShellCommand(command: string, options: RunCommandOption
   }
 
   return await new Promise<CommandResult>((resolve) => {
+    const detached = options.detached ?? process.platform !== "win32";
     const child = spawn(command, {
       cwd: options.cwd,
       env: { ...process.env, ...options.env },
       shell: options.shell ?? true,
       stdio: [options.input ? "pipe" : "ignore", "pipe", "pipe"],
-      detached: options.detached ?? false,
+      detached,
     });
+    if (child.pid) commandPids.add(child.pid);
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     if (options.timeoutMs && options.timeoutMs > 0) {
       timer = setTimeout(() => {
         timedOut = true;
-        try {
-          if (child.pid && options.detached && process.platform !== "win32") {
-            process.kill(-child.pid, "SIGTERM");
-          } else {
-            child.kill("SIGTERM");
-          }
-        } catch {
-          // Ignore cleanup failures.
-        }
+        if (child.pid) void terminateProcess(child.pid);
       }, options.timeoutMs);
     }
 
@@ -80,10 +77,12 @@ export async function runShellCommand(command: string, options: RunCommandOption
 
     child.on("error", (error: Error) => {
       stderr += `${error.message}\n`;
+      if (child.pid) commandPids.delete(child.pid);
     });
 
     child.on("close", (exitCode: number | null, signal: string | null) => {
       if (timer) clearTimeout(timer);
+      if (child.pid) commandPids.delete(child.pid);
       resolve({
         command,
         cwd: options.cwd,
@@ -113,27 +112,21 @@ export async function runCommandVector(bin: string, args: string[], options: Run
   }
 
   return await new Promise<CommandResult>((resolve) => {
+    const detached = options.detached ?? process.platform !== "win32";
     const child = spawn(bin, args, {
       cwd: options.cwd,
       env: { ...process.env, ...options.env },
       shell: false,
       stdio: [options.input ? "pipe" : "ignore", "pipe", "pipe"],
-      detached: options.detached ?? false,
+      detached,
     });
+    if (child.pid) commandPids.add(child.pid);
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     if (options.timeoutMs && options.timeoutMs > 0) {
       timer = setTimeout(() => {
         timedOut = true;
-        try {
-          if (child.pid && options.detached && process.platform !== "win32") {
-            process.kill(-child.pid, "SIGTERM");
-          } else {
-            child.kill("SIGTERM");
-          }
-        } catch {
-          // Ignore cleanup failures.
-        }
+        if (child.pid) void terminateProcess(child.pid);
       }, options.timeoutMs);
     }
 
@@ -165,10 +158,12 @@ export async function runCommandVector(bin: string, args: string[], options: Run
 
     child.on("error", (error: Error) => {
       stderr += `${error.message}\n`;
+      if (child.pid) commandPids.delete(child.pid);
     });
 
     child.on("close", (exitCode: number | null, signal: string | null) => {
       if (timer) clearTimeout(timer);
+      if (child.pid) commandPids.delete(child.pid);
       resolve({
         command: printable,
         cwd: options.cwd,
@@ -186,6 +181,15 @@ export async function runCommandVector(bin: string, args: string[], options: Run
 export function shellQuote(value: string): string {
   if (/^[a-zA-Z0-9_/@%+=:,.-]+$/.test(value)) return value;
   return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+export function renderShellValue(value: string | number | boolean | undefined): string {
+  return shellQuote(value === undefined ? "" : String(value));
+}
+
+export async function terminateCommandProcesses(): Promise<void> {
+  const pids = [...commandPids];
+  await Promise.all(pids.map((pid) => terminateProcess(pid)));
 }
 
 export function tail(input: string, maxChars = 4000): string {

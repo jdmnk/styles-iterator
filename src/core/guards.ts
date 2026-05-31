@@ -1,6 +1,5 @@
 import type { NormalizedConfig, VariantGuardResult } from "../types.js";
 
-const packageFiles = new Set(["package.json"]);
 const lockfileNames = new Set(["package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lockb", "bun.lock"]);
 
 export function evaluateGuards(changedFiles: string[], config: NormalizedConfig): VariantGuardResult {
@@ -13,7 +12,7 @@ export function evaluateGuards(changedFiles: string[], config: NormalizedConfig)
   }
 
   if (!config.guards.allowPackageChanges) {
-    const packages = changedFiles.filter((file) => packageFiles.has(normalize(file)));
+    const packages = changedFiles.filter((file) => baseName(file) === "package.json");
     if (packages.length) messages.push(`Package manifest changes are not allowed: ${packages.join(", ")}.`);
   }
 
@@ -48,6 +47,12 @@ function globToRegex(glob: string): RegExp {
   for (let i = 0; i < glob.length; i += 1) {
     const char = glob[i];
     const next = glob[i + 1];
+    const afterNext = glob[i + 2];
+    if (char === "*" && next === "*" && afterNext === "/") {
+      out += "(?:.*/)?";
+      i += 2;
+      continue;
+    }
     if (char === "*" && next === "*") {
       out += ".*";
       i += 1;

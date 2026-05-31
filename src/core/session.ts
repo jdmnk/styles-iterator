@@ -2,8 +2,9 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { randomUUID } from "node:crypto";
 import type { NormalizedConfig, SessionManifest, Variant } from "../types.js";
-import { ensureDir, pathExists, readJson, writeJson } from "../utils/fs.js";
+import { ensureDir, pathExists, readJson, writeTextAtomic } from "../utils/fs.js";
 import { slugify } from "../utils/slug.js";
+import { renderTemplate } from "../utils/template.js";
 import { nowIso, shortTimestamp } from "../utils/time.js";
 import { getCurrentBranch, getHeadCommit, getRepoName } from "./git.js";
 
@@ -18,6 +19,8 @@ export function getSessionsRoot(repoRoot: string): string {
 export function getSessionManifestPath(repoRoot: string, sessionId: string): string {
   return path.join(getSessionsRoot(repoRoot), sessionId, "manifest.json");
 }
+
+const saveQueues = new Map<string, Promise<void>>();
 
 export async function createSession(input: {
   repoRoot: string;
@@ -59,7 +62,11 @@ export async function createSession(input: {
           name: "Baseline",
           rootPath: input.repoRoot,
           port: input.config.basePort + input.config.count,
-          url: input.config.app.url.replace("{port}", String(input.config.basePort + input.config.count)),
+          url: renderTemplate(input.config.app.url, {
+            port: input.config.basePort + input.config.count,
+            variantId: "baseline",
+            sessionId: id,
+          }),
           status: "pending",
         }
       : undefined,
@@ -84,7 +91,7 @@ function createVariants(input: {
     const id = `v${String(index + 1).padStart(2, "0")}-${slugify(name, `variant-${index + 1}`)}`;
     const branchName = `styles-iterator/${input.sessionId}/${id}`;
     const port = input.config.basePort + index;
-    const routeAwareUrl = input.config.app.url.replace("{port}", String(port));
+    const routeAwareUrl = renderTemplate(input.config.app.url, { port, variantId: id, variantName: name, sessionId: input.sessionId });
     const prompt = buildVariantPrompt({
       basePrompt: input.promptOverride || input.config.prompt.base,
       styleDirection: name,
@@ -143,7 +150,13 @@ function buildVariantPrompt(input: {
 
 export async function saveSession(manifest: SessionManifest): Promise<void> {
   manifest.updatedAt = nowIso();
-  await writeJson(path.join(manifest.stateDir, "manifest.json"), manifest);
+  const target = path.join(manifest.stateDir, "manifest.json");
+  const snapshot = `${JSON.stringify(manifest, null, 2)}\n`;
+  const previous = saveQueues.get(target) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(() => writeTextAtomic(target, snapshot));
+  saveQueues.set(target, next);
+  await next;
+  if (saveQueues.get(target) === next) saveQueues.delete(target);
 }
 
 export async function loadSession(repoRoot: string, sessionId?: string): Promise<SessionManifest> {
