@@ -1,0 +1,36 @@
+{
+  "name": "styles-iterator",
+  "version": "0.1.0",
+  "description": "Generate, run, and visually compare multiple AI-produced UI variants in isolated git worktrees.",
+  "type": "module",
+  "bin": {
+    "styles-iterator": "./dist/cli.js",
+    "style-iterator": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "styles-iterator.config.example.ts",
+    "styles-iterator.config.example.mjs"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "node --enable-source-maps dist/cli.js",
+    "prepack": "npm run build"
+  },
+  "engines": {
+    "node": ">=20.11"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  },
+  "license": "MIT"
+}

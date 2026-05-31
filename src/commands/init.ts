@@ -1,0 +1,127 @@
+import * as fs from "node:fs/promises";
+import * as path from "node:path";
+import type { ParsedArgv } from "../utils/args.js";
+import { getBooleanFlag, getStringFlag } from "../utils/args.js";
+import { Logger } from "../utils/logger.js";
+import { pathExists } from "../utils/fs.js";
+
+const tsConfig = `import type { StylesIteratorConfig } from "styles-iterator";
+
+export default {
+  count: 6,
+  concurrency: 3,
+  basePort: 47000,
+  includeBaseline: true,
+
+  cursor: {
+    bin: "cursor-agent",
+    model: "Composer 2.5",
+    outputFormat: "stream-json",
+    timeoutMs: 10 * 60_000,
+    // command: "cursor-agent -p --model {model} --output-format {outputFormat} {prompt}",
+  },
+
+  app: {
+    prepareCommand: "pnpm install --frozen-lockfile",
+    devCommand: "pnpm dev -- --host 127.0.0.1 --port {port} --strictPort",
+    url: "http://127.0.0.1:{port}",
+    healthPath: "/",
+    readinessTimeoutMs: 90_000,
+  },
+
+  checks: {
+    commands: ["pnpm lint", "pnpm typecheck"],
+    allowFailure: true,
+  },
+
+  routes: ["/"],
+  viewports: [
+    { name: "desktop", width: 1440, height: 1000 },
+    { name: "mobile", width: 390, height: 844 },
+  ],
+
+  prompt: {
+    base: \`
+Generate one strong UI direction for this app.
+Focus on visual design only.
+Do not change product behavior, routes, APIs, auth, database code, or tests.
+Keep changes small enough to review.
+    \`,
+    variants: [
+      "Minimal Swiss SaaS",
+      "Dark premium Linear-style",
+      "Warm editorial landing page",
+      "Playful startup aesthetic",
+      "Enterprise dashboard polish",
+      "Bold high-contrast marketing UI",
+    ],
+  },
+
+  files: {
+    include: ["src/**/*", "app/**/*", "components/**/*", "styles/**/*", "pages/**/*"],
+    exclude: ["**/node_modules/**", "**/.next/**", "**/dist/**", "**/build/**"],
+  },
+
+  guards: {
+    allowPackageChanges: false,
+    allowLockfileChanges: false,
+    forbiddenGlobs: ["**/.env*", "**/migrations/**", "**/prisma/**", "**/supabase/**", "**/drizzle/**", "**/api/**"],
+    maxFilesChanged: 80,
+  },
+
+  harness: {
+    host: "127.0.0.1",
+    port: 8787,
+    open: true,
+    persistServersOnExit: false,
+  },
+} satisfies StylesIteratorConfig;
+`;
+
+const mjsConfig = `/** @type {import("styles-iterator").StylesIteratorConfig} */
+export default {
+  count: 6,
+  concurrency: 3,
+  basePort: 47000,
+  includeBaseline: true,
+  cursor: {
+    bin: "cursor-agent",
+    model: "Composer 2.5",
+    outputFormat: "stream-json",
+    timeoutMs: 10 * 60_000,
+  },
+  app: {
+    prepareCommand: "pnpm install --frozen-lockfile",
+    devCommand: "pnpm dev -- --host 127.0.0.1 --port {port} --strictPort",
+    url: "http://127.0.0.1:{port}",
+    healthPath: "/",
+  },
+  checks: { commands: ["pnpm lint", "pnpm typecheck"], allowFailure: true },
+  routes: ["/"],
+  prompt: {
+    base: "Generate one strong UI direction. Focus on visual design only.",
+    variants: [
+      "Minimal Swiss SaaS",
+      "Dark premium Linear-style",
+      "Warm editorial landing page",
+      "Playful startup aesthetic",
+      "Enterprise dashboard polish",
+      "Bold high-contrast marketing UI",
+    ],
+  },
+};
+`;
+
+export async function initCommand(argv: ParsedArgv, log = new Logger()): Promise<void> {
+  const format = getStringFlag(argv.flags, ["format"], "ts");
+  const force = getBooleanFlag(argv.flags, ["force", "f"], false);
+  const fileName = format === "mjs" ? "styles-iterator.config.mjs" : "styles-iterator.config.ts";
+  const target = path.resolve(process.cwd(), fileName);
+
+  if ((await pathExists(target)) && !force) {
+    throw new Error(`${fileName} already exists. Pass --force to overwrite.`);
+  }
+
+  await fs.writeFile(target, format === "mjs" ? mjsConfig : tsConfig, "utf8");
+  log.info(`Created ${fileName}`);
+}

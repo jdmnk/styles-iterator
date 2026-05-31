@@ -1,0 +1,255 @@
+import * as fs from "node:fs/promises";
+import * as path from "node:path";
+import type { ParsedArgv } from "../utils/args.js";
+import { getBooleanFlag, getNumberFlag, getRepeatedFlag, getStringFlag } from "../utils/args.js";
+import { Logger } from "../utils/logger.js";
+import { assertPortsFree } from "../utils/port.js";
+import { runPool } from "../utils/pool.js";
+import { nowIso } from "../utils/time.js";
+import { CursorRunner } from "../core/cursor.js";
+import { evaluateGuards } from "../core/guards.js";
+import { acceptVariant } from "../core/accept.js";
+import { changedFiles, createWorktree, ensureCleanWorktree, ensureLocalGitExclude, findGitRoot, hasChanges, stagedChangedFiles, stagedDiffStat, stageAll, commitStaged } from "../core/git.js";
+import { runChecks } from "../core/checks.js";
+import { runPrepareCommand, startDevServer } from "../core/devServer.js";
+import { startHarness } from "../core/harness.js";
+import { createSession, saveSession } from "../core/session.js";
+import { loadRuntimeContext } from "../config.js";
+import type { NormalizedConfig, SessionManifest, Variant } from "../types.js";
+import { terminateProcess } from "../utils/process.js";
+
+export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<void> {
+  const repoRoot = await findGitRoot(process.cwd());
+  const configPath = getStringFlag(argv.flags, ["config", "c"]);
+  const context = await loadRuntimeContext(repoRoot, configPath);
+  applyRunOverrides(context.config, argv);
+
+  await ensureLocalGitExclude(repoRoot);
+  if (context.config.requireClean && !getBooleanFlag(argv.flags, ["allow-dirty"], false)) {
+    await ensureCleanWorktree(repoRoot);
+  }
+
+  const promptOverride = argv.positionals.join(" ").trim() || getStringFlag(argv.flags, ["prompt", "p"]);
+  const session = await createSession({ repoRoot, config: context.config, configPath: context.configPath, promptOverride });
+  const logDir = path.join(session.stateDir, "logs");
+
+  await assertPortsFree(portsForSession(session, context.config), context.config.harness.host);
+  log.info(`Created session ${session.id}`);
+  log.info(`State: ${session.stateDir}`);
+  log.info(`Worktrees: ${session.worktreeRoot}`);
+
+  const cursor = new CursorRunner(context.config);
+  await runPool(session.variants, context.config.concurrency, async (variant) => {
+    await generateVariant({ session, variant, config: context.config, cursor, logDir, log: log.child(variant.id) });
+    return variant;
+  });
+
+  await saveSession(session);
+
+  if (getBooleanFlag(argv.flags, ["no-serve"], false)) {
+    log.info("Generation complete. Skipped dev servers and harness because --no-serve was set.");
+    return;
+  }
+
+  await startRuntimeServers({ session, config: context.config, logDir, log });
+  await saveSession(session);
+
+  const harness = await startHarness({
+    config: context.config,
+    getManifest: () => session,
+    onAccept: async (variantId, strategy) => {
+      const message = await acceptVariant({ repoRoot, manifest: session, variantId, strategy });
+      await saveSession(session);
+      return message;
+    },
+  });
+  session.harnessUrl = harness.url;
+  await saveSession(session);
+
+  log.info(`Harness: ${harness.url}`);
+  log.info("Press Ctrl+C to stop dev servers. Worktrees and session metadata are kept for later accept/diff/cleanup.");
+
+  await waitForTermination();
+  await harness.close();
+
+  if (!context.config.harness.persistServersOnExit) {
+    await stopRuntimeServers(session);
+  }
+}
+
+async function generateVariant(input: {
+  session: SessionManifest;
+  variant: Variant;
+  config: NormalizedConfig;
+  cursor: CursorRunner;
+  logDir: string;
+  log: Logger;
+}): Promise<void> {
+  const { session, variant, config, cursor, logDir, log } = input;
+  try {
+    variant.startedAt = nowIso();
+    variant.status = "preparing";
+    await saveSession(session);
+    log.info("creating worktree");
+    await createWorktree(session.repoRoot, variant.worktreePath, variant.branchName, session.baseCommit);
+
+    await runPrepareCommand({
+      cwd: variant.worktreePath,
+      config,
+      variantId: variant.id,
+      sessionId: session.id,
+      port: variant.port,
+      logDir,
+    });
+
+    variant.status = "generating";
+    await saveSession(session);
+    log.info("running Cursor");
+    await cursor.runVariant({ variant, sessionId: session.id, logDir });
+
+    const summaryPath = path.join(variant.worktreePath, ".styles-iterator-summary.md");
+    variant.summary = await fs.readFile(summaryPath, "utf8").catch(() => undefined);
+    await fs.rm(summaryPath, { force: true }).catch(() => undefined);
+
+    const changed = await hasChanges(variant.worktreePath);
+    if (!changed) throw new Error("Cursor completed but produced no file changes.");
+
+    variant.status = "guarding";
+    await saveSession(session);
+    variant.changedFiles = await changedFiles(variant.worktreePath);
+    variant.guard = evaluateGuards(variant.changedFiles, config);
+    if (variant.guard.status === "failed") {
+      throw new Error(`Guard failed:\n${variant.guard.messages.join("\n")}`);
+    }
+
+    variant.status = "checking";
+    await saveSession(session);
+    variant.checks = await runChecks({
+      cwd: variant.worktreePath,
+      variantId: variant.id,
+      sessionId: session.id,
+      port: variant.port,
+      config,
+      logDir,
+    });
+    const failedChecks = variant.checks.filter((check) => check.status === "failed");
+    if (failedChecks.length && !config.checks.allowFailure) {
+      throw new Error(`Checks failed: ${failedChecks.map((check) => check.command).join(", ")}`);
+    }
+
+    variant.status = "committing";
+    await saveSession(session);
+    await stageAll(variant.worktreePath);
+    variant.changedFiles = await stagedChangedFiles(variant.worktreePath);
+    variant.diffStat = await stagedDiffStat(variant.worktreePath);
+    variant.commitSha = await commitStaged(variant.worktreePath, `styles-iterator: ${variant.id} ${variant.name}`);
+    variant.status = "ready";
+    variant.completedAt = nowIso();
+    await saveSession(session);
+    log.info(`ready ${variant.commitSha.slice(0, 8)}`);
+  } catch (error) {
+    variant.status = "failed";
+    variant.error = error instanceof Error ? error.stack || error.message : String(error);
+    variant.completedAt = nowIso();
+    await saveSession(session);
+    log.error(variant.error);
+  }
+}
+
+async function startRuntimeServers(input: {
+  session: SessionManifest;
+  config: NormalizedConfig;
+  logDir: string;
+  log: Logger;
+}): Promise<void> {
+  const { session, config, logDir, log } = input;
+
+  if (session.baseline) {
+    try {
+      session.baseline.status = "serving";
+      await saveSession(session);
+      const started = await startDevServer({
+        cwd: session.baseline.rootPath,
+        config,
+        variantId: "baseline",
+        sessionId: session.id,
+        port: session.baseline.port,
+        logDir,
+      });
+      session.baseline.url = started.url;
+      session.baseline.runtime = { pid: started.process.pid, port: started.port, url: started.url, readyAt: nowIso(), logPath: started.process.logPath };
+      session.baseline.status = "ready";
+      await saveSession(session);
+      log.info(`baseline ready at ${started.url}`);
+    } catch (error) {
+      session.baseline.status = "failed";
+      session.baseline.error = error instanceof Error ? error.stack || error.message : String(error);
+      await saveSession(session);
+      log.warn(`baseline failed: ${session.baseline.error}`);
+    }
+  }
+
+  const runnable = session.variants.filter((variant) => variant.status === "ready" && variant.commitSha);
+  await runPool(runnable, config.concurrency, async (variant) => {
+    const childLog = log.child(variant.id);
+    try {
+      variant.status = "serving";
+      await saveSession(session);
+      const started = await startDevServer({
+        cwd: variant.worktreePath,
+        config,
+        variantId: variant.id,
+        sessionId: session.id,
+        port: variant.port,
+        logDir,
+      });
+      variant.url = started.url;
+      variant.runtime = { pid: started.process.pid, port: started.port, url: started.url, readyAt: nowIso(), logPath: started.process.logPath };
+      variant.status = "ready";
+      await saveSession(session);
+      childLog.info(`serving at ${started.url}`);
+    } catch (error) {
+      variant.status = "failed";
+      variant.error = error instanceof Error ? error.stack || error.message : String(error);
+      await saveSession(session);
+      childLog.error(variant.error);
+    }
+    return variant;
+  });
+}
+
+async function stopRuntimeServers(session: SessionManifest): Promise<void> {
+  const pids = [session.baseline?.runtime?.pid, ...session.variants.map((variant) => variant.runtime?.pid)]
+    .filter((pid): pid is number => typeof pid === "number");
+  await Promise.all(pids.map((pid) => terminateProcess(pid)));
+}
+
+function portsForSession(session: SessionManifest, config: NormalizedConfig): number[] {
+  const ports = session.variants.map((variant) => variant.port);
+  if (session.baseline) ports.push(session.baseline.port);
+  void config;
+  return ports;
+}
+
+function applyRunOverrides(config: NormalizedConfig, argv: ParsedArgv): void {
+  const count = getNumberFlag(argv.flags, ["count", "n"]);
+  if (count !== undefined) config.count = Math.max(1, Math.floor(count));
+  const concurrency = getNumberFlag(argv.flags, ["concurrency", "j"]);
+  if (concurrency !== undefined) config.concurrency = Math.max(1, Math.floor(concurrency));
+  const basePort = getNumberFlag(argv.flags, ["base-port"]);
+  if (basePort !== undefined) config.basePort = Math.floor(basePort);
+  const model = getStringFlag(argv.flags, ["model"]);
+  if (model) config.cursor.model = model;
+  if (getBooleanFlag(argv.flags, ["no-open"], false)) config.harness.open = false;
+  if (getBooleanFlag(argv.flags, ["no-baseline"], false)) config.includeBaseline = false;
+  const routes = getRepeatedFlag(argv.flags, ["route", "r"]);
+  if (routes.length) config.routes = routes;
+}
+
+async function waitForTermination(): Promise<void> {
+  await new Promise<void>((resolve) => {
+    const done = (): void => resolve();
+    process.once("SIGINT", done);
+    process.once("SIGTERM", done);
+  });
+}

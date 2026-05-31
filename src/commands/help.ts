@@ -1,0 +1,26 @@
+export function helpText(): string {
+  return `styles-iterator
+
+Generate multiple AI-produced UI variants in isolated git worktrees, run them on separate ports, and compare them visually in a local browser harness.
+
+Usage:
+  styles-iterator init [--format ts|mjs] [--force]
+  styles-iterator doctor [--config <path>]
+  styles-iterator run [prompt] [--count 6] [--concurrency 3] [--model "Composer 2.5"] [--no-open] [--no-serve]
+  styles-iterator list [--session <id>]
+  styles-iterator diff <variant-id> [--session <id>]
+  styles-iterator accept <variant-id> [--strategy cherry-pick|squash|apply] [--session <id>] [--cleanup]
+  styles-iterator cleanup [session-id] [--delete-branches] [--purge]
+
+Common run flags:
+  --count, -n          Number of variants
+  --concurrency, -j    Parallel Cursor agents / dev servers
+  --base-port          First app port. Variants use base-port + index
+  --route, -r          Add route to compare. Repeatable
+  --model              Cursor model, default: Composer 2.5
+  --allow-dirty        Do not require a clean base worktree
+  --no-baseline        Do not run the baseline app
+  --no-open            Do not open the harness automatically
+  --no-serve           Generate variants only; skip dev servers and harness
+`;
+}

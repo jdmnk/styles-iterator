@@ -1,0 +1,112 @@
+import * as http from "node:http";
+import { spawn } from "node:child_process";
+import type { AcceptStrategy, NormalizedConfig, SessionManifest } from "../types.js";
+import { harnessClientJs, harnessCss, harnessHtml } from "../harness/assets.js";
+import { isPortFree } from "../utils/port.js";
+
+export interface HarnessServer {
+  url: string;
+  close: () => Promise<void>;
+}
+
+export async function startHarness(input: {
+  config: NormalizedConfig;
+  getManifest: () => SessionManifest;
+  onAccept: (variantId: string, strategy: AcceptStrategy) => Promise<string>;
+}): Promise<HarnessServer> {
+  const port = await findHarnessPort(input.config.harness.port, input.config.harness.host);
+
+  const server = http.createServer((request: any, response: any) => {
+    void handleRequest(request, response, input).catch((error) => {
+      sendText(response, 500, error instanceof Error ? error.stack || error.message : String(error));
+    });
+  });
+
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, input.config.harness.host, () => resolve());
+  });
+
+  const url = `http://${input.config.harness.host}:${port}`;
+  if (input.config.harness.open) openBrowser(url);
+
+  return {
+    url,
+    close: async () => {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    },
+  };
+}
+
+async function handleRequest(
+  request: any,
+  response: any,
+  input: {
+    config: NormalizedConfig;
+    getManifest: () => SessionManifest;
+    onAccept: (variantId: string, strategy: AcceptStrategy) => Promise<string>;
+  },
+): Promise<void> {
+  const url = new URL(request.url || "/", "http://127.0.0.1");
+
+  if (request.method === "GET" && url.pathname === "/") return sendHtml(response, harnessHtml);
+  if (request.method === "GET" && url.pathname === "/style.css") return send(response, 200, "text/css; charset=utf-8", harnessCss);
+  if (request.method === "GET" && url.pathname === "/client.js") return send(response, 200, "text/javascript; charset=utf-8", harnessClientJs);
+  if (request.method === "GET" && url.pathname === "/api/session") {
+    return sendJson(response, {
+      manifest: input.getManifest(),
+      routes: input.config.routes,
+      viewports: input.config.viewports,
+    });
+  }
+  if (request.method === "POST" && url.pathname === "/api/accept") {
+    const body = await readBody(request);
+    const parsed = JSON.parse(body || "{}");
+    if (!parsed.variantId) return sendText(response, 400, "variantId is required");
+    const message = await input.onAccept(parsed.variantId, parsed.strategy || "cherry-pick");
+    return sendText(response, 200, message);
+  }
+
+  sendText(response, 404, "Not found");
+}
+
+async function readBody(request: any): Promise<string> {
+  let body = "";
+  for await (const chunk of request) body += String(chunk);
+  return body;
+}
+
+function sendHtml(response: any, value: string): void {
+  send(response, 200, "text/html; charset=utf-8", value);
+}
+
+function sendJson(response: any, value: unknown): void {
+  send(response, 200, "application/json; charset=utf-8", JSON.stringify(value));
+}
+
+function sendText(response: any, status: number, value: string): void {
+  send(response, status, "text/plain; charset=utf-8", value);
+}
+
+function send(response: any, status: number, contentType: string, value: string): void {
+  response.writeHead(status, {
+    "content-type": contentType,
+    "cache-control": "no-store",
+  });
+  response.end(value);
+}
+
+async function findHarnessPort(start: number, host: string): Promise<number> {
+  for (let port = start; port < start + 25; port += 1) {
+    if (await isPortFree(port, host)) return port;
+  }
+  throw new Error(`No free harness port found from ${start} to ${start + 24}.`);
+}
+
+function openBrowser(url: string): void {
+  const command = process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open";
+  const args = process.platform === "win32" ? ["/c", "start", "", url] : [url];
+  const child = spawn(command, args, { stdio: "ignore", detached: true });
+  child.on("error", () => undefined);
+  child.unref();
+}
