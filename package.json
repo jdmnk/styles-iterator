@@ -3,8 +3,26 @@
   "version": "0.1.0",
   "description": "Generate, run, and visually compare multiple AI-produced UI variants in isolated git worktrees.",
   "type": "module",
+  "author": "jdmnk",
+  "homepage": "https://github.com/jdmnk/styles-iterator#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jdmnk/styles-iterator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jdmnk/styles-iterator/issues"
+  },
+  "keywords": [
+    "cursor",
+    "ai",
+    "cli",
+    "design-iterations",
+    "git-worktrees",
+    "ui-variants",
+    "visual-comparison"
+  ],
   "bin": {
-    "styles-iterator": "./dist/cli.js"
+    "styles-iterator": "dist/cli.js"
   },
   "exports": {
     ".": {
@@ -15,18 +33,21 @@
   "files": [
     "dist",
     "README.md",
+    "CHANGELOG.md",
     "styles-iterator.config.example.ts",
     "styles-iterator.config.example.mjs"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check": "npm run typecheck && npm run build",
     "dev": "node --enable-source-maps dist/cli.js",
     "prepack": "npm run build"
   },
   "engines": {
     "node": ">=20.11"
   },
+  "packageManager": "pnpm@10.26.2",
   "dependencies": {
     "typescript": "^5.8.3"
   },
