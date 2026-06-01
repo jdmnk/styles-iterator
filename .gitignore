@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .npm-cache/
+.launch/
 .styles-iterator/
 *.log
 .DS_Store

@@ -289,5 +289,4 @@ You can relax those in config when needed.
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
-- [Launch plan](docs/launch.md)
 - [License](LICENSE)
