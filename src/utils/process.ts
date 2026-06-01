@@ -37,16 +37,17 @@ export async function spawnManagedProcess(input: {
   void err.close().catch(() => undefined);
 
   if (!child.pid) throw new Error(`Failed to start command: ${input.command}`);
-  managedPids.add(child.pid);
-  child.once("close", () => managedPids.delete(child.pid));
-  child.once("error", () => managedPids.delete(child.pid));
+  const pid = child.pid;
+  managedPids.add(pid);
+  child.once("close", () => managedPids.delete(pid));
+  child.once("error", () => managedPids.delete(pid));
 
   return {
-    pid: child.pid,
+    pid,
     command: input.command,
     cwd: input.cwd,
     logPath: input.logPath,
-    stop: async () => terminateProcess(child.pid),
+    stop: async () => terminateProcess(pid),
   };
 }
 
