@@ -4,8 +4,7 @@
   "description": "Generate, run, and visually compare multiple AI-produced UI variants in isolated git worktrees.",
   "type": "module",
   "bin": {
-    "styles-iterator": "./dist/cli.js",
-    "style-iterator": "./dist/cli.js"
+    "styles-iterator": "./dist/cli.js"
   },
   "exports": {
     ".": {
