@@ -4,7 +4,7 @@ export default {
   basePort: 47000,
   includeBaseline: true,
   cursor: {
-    bin: "cursor-agent",
+    bin: "agent",
     model: "Composer 2.5",
     outputFormat: "stream-json",
     timeoutMs: 10 * 60_000,

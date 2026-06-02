@@ -40,7 +40,7 @@ Requirements:
 - Node.js 20.11 or newer
 - pnpm 10
 - Git
-- Cursor CLI available as `cursor-agent`, or a custom command configured in `styles-iterator.config.*`
+- Cursor Agent CLI available as `agent`
 
 ## What It Does
 
@@ -48,7 +48,7 @@ The CLI will:
 
 1. require a clean base Git worktree by default
 2. create one branch and Git worktree per variant
-3. run Cursor CLI against each worktree using `Composer 2.5` by default
+3. run Cursor Agent CLI against each worktree using `Composer 2.5` by default
 4. run configured checks such as lint and typecheck
 5. commit each successful variant on its own branch
 6. run each variant on its own local port
@@ -76,6 +76,50 @@ To run without linking:
 node dist/cli.js --help
 ```
 
+## Install Cursor Agent CLI
+
+`styles-iterator` shells out to Cursor Agent CLI to generate variants. Cursor Agent is a separate tool from this package and is not installed by `pnpm install`.
+
+Install it with Cursor's official installer:
+
+```bash
+curl https://cursor.com/install -fsS | bash
+```
+
+The current installer places versioned files under `~/.local/share/cursor-agent/versions/` and creates command symlinks in `~/.local/bin`. It creates both command names, pointing at the same executable:
+
+- `agent`, the current primary command
+- `cursor-agent`, a legacy compatibility command
+
+Make sure `~/.local/bin` is on your `PATH`, then verify the CLI:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+command -v agent
+agent --version
+```
+
+Add the same `PATH` line to your shell config, such as `~/.zshrc` or `~/.bashrc`, if a new terminal cannot find either command.
+
+Authenticate once before running variants. For local use, Cursor's browser login is the recommended flow:
+
+```bash
+agent login
+agent status
+```
+
+`agent login` opens your default browser and asks you to sign in with your Cursor account. If you run `agent` directly before logging in and it opens the browser, complete that flow, then return to the terminal and confirm with `agent status`.
+
+If you have an older Cursor Agent install that only exposes `cursor-agent`, update it with `cursor-agent update` or set `cursor.bin: "cursor-agent"` in `styles-iterator.config.*`.
+
+For CI or other non-interactive environments, do not use browser login. Generate a Cursor API key from the Cursor dashboard and set it before running `styles-iterator`:
+
+```bash
+export CURSOR_API_KEY="your_api_key_here"
+```
+
+The `cursor` shell command is different: it opens files and folders in the Cursor desktop app. `styles-iterator` needs Cursor Agent CLI, not the desktop launcher command.
+
 ## Initialize Config
 
 ```bash
@@ -101,7 +145,7 @@ export default {
   includeBaseline: true,
 
   cursor: {
-    bin: "cursor-agent",
+    bin: "agent",
     model: "Composer 2.5",
     outputFormat: "stream-json",
     timeoutMs: 10 * 60_000,
@@ -135,20 +179,30 @@ styles-iterator accept <variant-id> [--strategy cherry-pick|squash|apply] [--ses
 styles-iterator cleanup [session-id] [--delete-branches] [--purge]
 ```
 
-## Cursor CLI Configuration
+## Cursor Agent CLI Configuration
 
 The default command is equivalent to:
 
 ```bash
-cursor-agent -p --model "Composer 2.5" --output-format stream-json "<prompt>"
+agent -p --model "Composer 2.5" --output-format stream-json "<prompt>"
 ```
 
-If your installed Cursor CLI uses a different command shape, configure it explicitly:
+Older Cursor Agent installs may only expose `cursor-agent`. To use that compatibility command:
 
 ```ts
 export default {
   cursor: {
-    command: "cursor-agent -p --model {model} --output-format {outputFormat} {prompt}",
+    bin: "cursor-agent",
+  },
+};
+```
+
+If your installed Cursor Agent CLI uses a different command shape, configure it explicitly:
+
+```ts
+export default {
+  cursor: {
+    command: "agent -p --model {model} --output-format {outputFormat} {prompt}",
     model: "Composer 2.5",
   },
 };
@@ -271,7 +325,7 @@ npm publish --dry-run
 
 ## Safety Model
 
-`styles-iterator` intentionally isolates generated changes in Git worktrees, but Cursor still runs with access to the files inside each worktree and may execute commands depending on your Cursor CLI permissions. Run this only in repositories and environments you trust.
+`styles-iterator` intentionally isolates generated changes in Git worktrees, but Cursor still runs with access to the files inside each worktree and may execute commands depending on your Cursor Agent CLI permissions. Run this only in repositories and environments you trust.
 
 The default guard rails fail variants that change:
 

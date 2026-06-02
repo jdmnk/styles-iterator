@@ -23,7 +23,7 @@ export function normalizeConfig(input: StylesIteratorConfig = {}): NormalizedCon
     requireClean: input.requireClean ?? true,
     worktreeRoot: input.worktreeRoot,
     cursor: {
-      bin: input.cursor?.bin ?? "cursor-agent",
+      bin: input.cursor?.bin ?? "agent",
       command: input.cursor?.command,
       args: input.cursor?.args ?? ["-p", "--model", "{model}", "--output-format", "{outputFormat}", "{prompt}"],
       model: input.cursor?.model ?? "Composer 2.5",

@@ -59,12 +59,12 @@ export default {
   includeBaseline: true,
 
   cursor: {
-    bin: "cursor-agent",
+    bin: "agent",
     model: "Composer 2.5",
     outputFormat: "stream-json",
     timeoutMs: 10 * 60_000,
-    // Use this instead if your Cursor CLI shape differs:
-    // command: "cursor-agent -p --model {model} --output-format {outputFormat} {prompt}",
+    // Use this instead if your Cursor Agent CLI shape differs:
+    // command: "agent -p --model {model} --output-format {outputFormat} {prompt}",
   },
 
   app: {

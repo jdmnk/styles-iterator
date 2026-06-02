@@ -66,11 +66,11 @@ export default {
   includeBaseline: true,
 
   cursor: {
-    bin: "cursor-agent",
+    bin: "agent",
     model: "Composer 2.5",
     outputFormat: "stream-json",
     timeoutMs: 10 * 60_000,
-    // command: "cursor-agent -p --model {model} --output-format {outputFormat} {prompt}",
+    // command: "agent -p --model {model} --output-format {outputFormat} {prompt}",
   },
 
   app: {
@@ -136,7 +136,7 @@ const mjsConfig = `export default {
   basePort: 47000,
   includeBaseline: true,
   cursor: {
-    bin: "cursor-agent",
+    bin: "agent",
     model: "Composer 2.5",
     outputFormat: "stream-json",
     timeoutMs: 10 * 60_000,
