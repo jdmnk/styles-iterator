@@ -1,4 +1,3 @@
-/** @type {import("styles-iterator").StylesIteratorConfig} */
 export default {
   count: 6,
   concurrency: 3,

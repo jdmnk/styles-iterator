@@ -5,7 +5,59 @@ import { getBooleanFlag, getStringFlag } from "../utils/args.js";
 import { Logger } from "../utils/logger.js";
 import { pathExists } from "../utils/fs.js";
 
-const tsConfig = `import type { StylesIteratorConfig } from "styles-iterator";
+const tsConfig = `type StylesIteratorConfig = {
+  count?: number;
+  concurrency?: number;
+  basePort?: number;
+  includeBaseline?: boolean;
+  requireClean?: boolean;
+  worktreeRoot?: string;
+  cursor?: {
+    bin?: string;
+    command?: string;
+    args?: string[];
+    model?: string;
+    outputFormat?: string;
+    timeoutMs?: number;
+    env?: Record<string, string>;
+  };
+  app?: {
+    prepareCommand?: string;
+    devCommand?: string;
+    url?: string;
+    healthPath?: string;
+    readinessTimeoutMs?: number;
+    env?: Record<string, string>;
+  };
+  checks?: {
+    commands?: string[];
+    allowFailure?: boolean;
+    timeoutMs?: number;
+  };
+  prompt?: {
+    base?: string;
+    variants?: string[];
+  };
+  routes?: string[];
+  viewports?: Array<{ name: string; width: number; height: number }>;
+  files?: {
+    include?: string[];
+    exclude?: string[];
+  };
+  guards?: {
+    allowPackageChanges?: boolean;
+    allowLockfileChanges?: boolean;
+    forbiddenGlobs?: string[];
+    maxFilesChanged?: number;
+  };
+  harness?: {
+    host?: string;
+    port?: number;
+    open?: boolean;
+    mode?: "iframe";
+    persistServersOnExit?: boolean;
+  };
+};
 
 export default {
   count: 6,
@@ -78,8 +130,7 @@ Keep changes small enough to review.
 } satisfies StylesIteratorConfig;
 `;
 
-const mjsConfig = `/** @type {import("styles-iterator").StylesIteratorConfig} */
-export default {
+const mjsConfig = `export default {
   count: 6,
   concurrency: 3,
   basePort: 47000,

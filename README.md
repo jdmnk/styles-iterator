@@ -83,6 +83,7 @@ styles-iterator init
 ```
 
 This writes `styles-iterator.config.ts`.
+The generated TypeScript config includes a local config type, so editor type-checking works even when `styles-iterator` is installed globally or linked from source instead of added to the target repo's dependencies.
 
 For plain Node environments that cannot import TypeScript config files directly, use:
 
@@ -93,8 +94,6 @@ styles-iterator init --format mjs
 ## Example Config
 
 ```ts
-import type { StylesIteratorConfig } from "styles-iterator";
-
 export default {
   count: 6,
   concurrency: 3,
@@ -121,7 +120,7 @@ export default {
   },
 
   routes: ["/", "/pricing", "/dashboard"],
-} satisfies StylesIteratorConfig;
+};
 ```
 
 ## Commands

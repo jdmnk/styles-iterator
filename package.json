@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Generate, run, and visually compare multiple AI-produced UI variants in isolated git worktrees.",
   "type": "module",
+  "types": "dist/index.d.ts",
   "author": "jdmnk",
   "homepage": "https://github.com/jdmnk/styles-iterator#readme",
   "repository": {
