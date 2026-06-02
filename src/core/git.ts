@@ -35,15 +35,35 @@ export async function getCurrentBranch(repoRoot: string): Promise<string> {
   return branch || "HEAD";
 }
 
-export async function getStatusPorcelain(repoRoot: string): Promise<string> {
-  return await runGit(repoRoot, ["status", "--porcelain=v1"]);
+export async function getStatusPorcelain(repoRoot: string, options: { excludePaths?: string[] } = {}): Promise<string> {
+  const args = ["status", "--porcelain=v1"];
+  const excludes = gitRelativePaths(repoRoot, options.excludePaths ?? []);
+  if (excludes.length) {
+    args.push("--", ".", ...excludes.map((item) => `:(exclude)${item}`));
+  }
+  return await runGit(repoRoot, args);
 }
 
-export async function ensureCleanWorktree(repoRoot: string): Promise<void> {
-  const status = await getStatusPorcelain(repoRoot);
+export async function ensureCleanWorktree(repoRoot: string, options: { ignorePaths?: string[] } = {}): Promise<void> {
+  const status = await getStatusPorcelain(repoRoot, { excludePaths: options.ignorePaths });
   if (status.trim()) {
-    throw new Error(["Working tree is not clean. Commit/stash changes or pass --allow-dirty.", status].join("\n"));
+    throw new Error([
+      "Working tree has uncommitted changes.",
+      "Commit/stash them, or pass --allow-dirty to run anyway.",
+      "",
+      status,
+    ].join("\n"));
   }
+}
+
+function gitRelativePaths(repoRoot: string, paths: string[]): string[] {
+  return paths
+    .map((item) => {
+      const relative = path.relative(repoRoot, path.isAbsolute(item) ? item : path.resolve(repoRoot, item));
+      if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) return undefined;
+      return relative.split(path.sep).join("/");
+    })
+    .filter((item): item is string => Boolean(item));
 }
 
 export async function ensureLocalGitExclude(repoRoot: string): Promise<void> {

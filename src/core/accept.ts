@@ -10,7 +10,7 @@ export async function acceptVariant(input: {
   strategy: AcceptStrategy;
   allowDirty?: boolean;
 }): Promise<string> {
-  if (!input.allowDirty) await ensureCleanWorktree(input.repoRoot);
+  if (!input.allowDirty) await ensureCleanWorktree(input.repoRoot, { ignorePaths: input.manifest.configPath ? [input.manifest.configPath] : [] });
   const variant = findVariant(input.manifest, input.variantId);
   if (!variant.commitSha) throw new Error(`Variant has no commit to accept: ${variant.id}`);
 

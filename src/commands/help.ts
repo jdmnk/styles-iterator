@@ -18,7 +18,7 @@ Common run flags:
   --base-port          First app port. Variants use base-port + index
   --route, -r          Add route to compare. Repeatable
   --model              Cursor model, default: Composer 2.5
-  --allow-dirty        Do not require a clean base worktree
+  --allow-dirty        Do not require a clean base worktree beyond config edits
   --no-baseline        Do not run the baseline app
   --no-open            Do not open the harness automatically
   --no-serve           Generate variants only; skip dev servers and harness

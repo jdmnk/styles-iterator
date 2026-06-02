@@ -46,7 +46,7 @@ Requirements:
 
 The CLI will:
 
-1. require a clean base Git worktree by default
+1. require a clean base Git worktree by default, except for the loaded `styles-iterator.config.*`
 2. create one branch and Git worktree per variant
 3. run Cursor Agent CLI against each worktree using `Composer 2.5` by default
 4. run configured checks such as lint and typecheck
@@ -128,6 +128,7 @@ styles-iterator init
 
 This writes `styles-iterator.config.ts`.
 The generated TypeScript config includes a local config type, so editor type-checking works even when `styles-iterator` is installed globally or linked from source instead of added to the target repo's dependencies.
+You can edit this config without committing it before every run. The clean-worktree check ignores the loaded config file, while other uncommitted app changes still block `run` and `accept` unless you pass `--allow-dirty`.
 
 For plain Node environments that cannot import TypeScript config files directly, use:
 

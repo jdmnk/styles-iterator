@@ -27,7 +27,7 @@ export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<
 
   await ensureLocalGitExclude(repoRoot);
   if (context.config.requireClean && !getBooleanFlag(argv.flags, ["allow-dirty"], false)) {
-    await ensureCleanWorktree(repoRoot);
+    await ensureCleanWorktree(repoRoot, { ignorePaths: context.configPath ? [context.configPath] : [] });
   }
 
   const promptOverride = argv.positionals.join(" ").trim() || getStringFlag(argv.flags, ["prompt", "p"]);

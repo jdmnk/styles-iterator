@@ -54,7 +54,12 @@ async function main(): Promise<void> {
 }
 
 main().catch((error) => {
-  const message = error instanceof Error ? error.stack || error.message : String(error);
-  process.stderr.write(`${message}\n`);
+  const debug = Boolean(process.env.STYLES_ITERATOR_DEBUG);
+  const message = error instanceof Error
+    ? debug
+      ? error.stack || error.message
+      : error.message
+    : String(error);
+  process.stderr.write(`error: ${message}\n`);
   process.exitCode = 1;
 });
