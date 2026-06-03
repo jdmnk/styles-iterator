@@ -42,6 +42,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check": "npm run typecheck && npm run build",
+    "smoke:harness": "node scripts/harness-fixture.mjs",
     "dev": "node --enable-source-maps dist/cli.js",
     "prepack": "npm run build"
   },

@@ -58,6 +58,8 @@ export function normalizeConfig(input: StylesIteratorConfig = {}): NormalizedCon
       ? input.viewports
       : [
           { name: "desktop", width: 1440, height: 1000 },
+          { name: "laptop", width: 1280, height: 900 },
+          { name: "tablet", width: 768, height: 1024 },
           { name: "mobile", width: 390, height: 844 },
         ],
     files: {
@@ -84,6 +86,20 @@ export function normalizeConfig(input: StylesIteratorConfig = {}): NormalizedCon
       open: input.harness?.open ?? true,
       mode: input.harness?.mode ?? "iframe",
       persistServersOnExit: input.harness?.persistServersOnExit ?? false,
+      autoRefresh: input.harness?.autoRefresh ?? false,
+      autoRefreshIntervalMs: normalizeRefreshInterval(input.harness?.autoRefreshIntervalMs),
+      gridColumns: normalizeGridColumns(input.harness?.gridColumns),
     },
   };
+}
+
+function normalizeRefreshInterval(value: number | undefined): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 10_000;
+  return Math.max(1_000, Math.floor(value));
+}
+
+function normalizeGridColumns(value: "auto" | number | undefined): "auto" | number {
+  if (value === "auto" || value === undefined) return "auto";
+  if (typeof value !== "number" || !Number.isFinite(value)) return "auto";
+  return Math.min(6, Math.max(1, Math.floor(value)));
 }

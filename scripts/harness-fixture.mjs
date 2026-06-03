@@ -1,0 +1,97 @@
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
+import { pathToFileURL } from "node:url";
+import { harnessClientJs, harnessCss } from "../dist/harness/assets.js";
+
+const outputPath = path.resolve(process.argv[2] || path.join(os.tmpdir(), "styles-iterator-harness-fixture.html"));
+
+const mockSession = {
+  manifest: {
+    id: "fixture-session",
+    repoRoot: "/tmp/styles-iterator-fixture",
+    repoName: "fixture",
+    baseCommit: "1234567890abcdef",
+    baseBranch: "main",
+    createdAt: new Date(0).toISOString(),
+    updatedAt: new Date(0).toISOString(),
+    stateDir: "/tmp/styles-iterator-fixture/.styles-iterator/sessions/fixture-session",
+    worktreeRoot: "/tmp/styles-iterator-fixture/.styles-iterator/worktrees/fixture-session",
+    baseline: {
+      id: "baseline",
+      name: "Baseline",
+      rootPath: "/tmp/styles-iterator-fixture",
+      port: 47002,
+      url: "http://127.0.0.1:47002",
+      status: "ready",
+    },
+    variants: [
+      {
+        id: "v01-minimal-swiss-saas",
+        name: "Minimal Swiss SaaS",
+        prompt: "",
+        branchName: "styles-iterator/fixture/v01-minimal-swiss-saas",
+        worktreePath: "/tmp/styles-iterator-fixture/worktrees/v01",
+        port: 47000,
+        url: "http://127.0.0.1:47000",
+        status: "ready",
+        commitSha: "aaaaaaaa11111111",
+        diffStat: " app/page.tsx | 12 +++++++-----",
+        summary: "Fixture summary.",
+      },
+      {
+        id: "v02-dark-premium-linear-style",
+        name: "Dark premium Linear-style",
+        prompt: "",
+        branchName: "styles-iterator/fixture/v02-dark-premium-linear-style",
+        worktreePath: "/tmp/styles-iterator-fixture/worktrees/v02",
+        port: 47001,
+        url: "http://127.0.0.1:47001",
+        status: "serving",
+        commitSha: "bbbbbbbb22222222",
+      },
+    ],
+  },
+  routes: ["/", "/pricing"],
+  viewports: [
+    { name: "desktop", width: 1440, height: 1000 },
+    { name: "laptop", width: 1280, height: 900 },
+    { name: "tablet", width: 768, height: 1024 },
+    { name: "mobile", width: 390, height: 844 },
+  ],
+  harness: {
+    autoRefresh: false,
+    autoRefreshIntervalMs: 10000,
+    gridColumns: "auto",
+  },
+};
+
+const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>styles-iterator harness fixture</title>
+  <style>${harnessCss}</style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    const mockSession = ${JSON.stringify(mockSession)};
+    window.fetch = async (url, options = {}) => {
+      const pathname = typeof url === "string" ? new URL(url, "http://fixture.local").pathname : new URL(url.url, "http://fixture.local").pathname;
+      if (pathname === "/api/session") {
+        return new Response(JSON.stringify(mockSession), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (pathname === "/api/accept" && options.method === "POST") {
+        return new Response("Accepted fixture variant.", { status: 200, headers: { "content-type": "text/plain" } });
+      }
+      return new Response("Not found", { status: 404 });
+    };
+  </script>
+  <script>${harnessClientJs}</script>
+</body>
+</html>`;
+
+await fs.writeFile(outputPath, html, "utf8");
+process.stdout.write(`${pathToFileURL(outputPath).href}\n`);

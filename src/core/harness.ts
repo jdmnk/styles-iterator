@@ -50,6 +50,7 @@ async function handleRequest(
   const url = new URL(request.url || "/", "http://127.0.0.1");
 
   if (request.method === "GET" && url.pathname === "/") return sendHtml(response, harnessHtml);
+  if (request.method === "GET" && url.pathname === "/favicon.ico") return send(response, 204, "image/x-icon", "");
   if (request.method === "GET" && url.pathname === "/style.css") return send(response, 200, "text/css; charset=utf-8", harnessCss);
   if (request.method === "GET" && url.pathname === "/client.js") return send(response, 200, "text/javascript; charset=utf-8", harnessClientJs);
   if (request.method === "GET" && url.pathname === "/api/session") {
@@ -57,6 +58,11 @@ async function handleRequest(
       manifest: input.getManifest(),
       routes: input.config.routes,
       viewports: input.config.viewports,
+      harness: {
+        autoRefresh: input.config.harness.autoRefresh,
+        autoRefreshIntervalMs: input.config.harness.autoRefreshIntervalMs,
+        gridColumns: input.config.harness.gridColumns,
+      },
     });
   }
   if (request.method === "POST" && url.pathname === "/api/accept") {

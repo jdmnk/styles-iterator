@@ -56,6 +56,9 @@ const tsConfig = `type StylesIteratorConfig = {
     open?: boolean;
     mode?: "iframe";
     persistServersOnExit?: boolean;
+    autoRefresh?: boolean;
+    autoRefreshIntervalMs?: number;
+    gridColumns?: "auto" | number;
   };
 };
 
@@ -89,6 +92,8 @@ export default {
   routes: ["/"],
   viewports: [
     { name: "desktop", width: 1440, height: 1000 },
+    { name: "laptop", width: 1280, height: 900 },
+    { name: "tablet", width: 768, height: 1024 },
     { name: "mobile", width: 390, height: 844 },
   ],
 
@@ -126,6 +131,9 @@ Keep changes small enough to review.
     port: 8787,
     open: true,
     persistServersOnExit: false,
+    autoRefresh: false,
+    autoRefreshIntervalMs: 10_000,
+    gridColumns: "auto",
   },
 } satisfies StylesIteratorConfig;
 `;
@@ -149,6 +157,11 @@ const mjsConfig = `export default {
   },
   checks: { commands: ["pnpm lint", "pnpm typecheck"], allowFailure: true },
   routes: ["/"],
+  harness: {
+    autoRefresh: false,
+    autoRefreshIntervalMs: 10_000,
+    gridColumns: "auto",
+  },
   prompt: {
     base: "Generate one strong UI direction. Focus on visual design only.",
     variants: [

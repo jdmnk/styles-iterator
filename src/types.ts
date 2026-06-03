@@ -76,6 +76,9 @@ export interface HarnessConfig {
   open?: boolean;
   mode?: HarnessMode;
   persistServersOnExit?: boolean;
+  autoRefresh?: boolean;
+  autoRefreshIntervalMs?: number;
+  gridColumns?: "auto" | number;
 }
 
 export interface StylesIteratorConfig {
@@ -111,7 +114,7 @@ export interface NormalizedConfig {
   viewports: Viewport[];
   files: Required<FilesConfig>;
   guards: Required<GuardConfig>;
-  harness: Required<Pick<HarnessConfig, "host" | "port" | "open" | "mode" | "persistServersOnExit">>;
+  harness: Required<Pick<HarnessConfig, "host" | "port" | "open" | "mode" | "persistServersOnExit" | "autoRefresh" | "autoRefreshIntervalMs" | "gridColumns">>;
 }
 
 export interface CommandResult {

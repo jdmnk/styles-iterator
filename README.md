@@ -275,8 +275,12 @@ The harness starts at `http://127.0.0.1:8787` by default. It shows:
 - baseline app, when enabled
 - all successful variants
 - route selector
-- viewport selector
+- responsive viewport mode by default, plus fixed viewport presets
 - zoom control for fitting large viewports
+- resizable preview windows
+- grid column control
+- close and reopen controls for preview windows
+- manual reload, plus opt-in auto reload
 - ready-only filtering
 - iframe previews
 - diff stat
@@ -284,6 +288,22 @@ The harness starts at `http://127.0.0.1:8787` by default. It shows:
 - accept button per committed variant with `cherry-pick`, `squash`, or `apply`
 
 Iframes are fast and simple, but some apps block framing with `X-Frame-Options` or CSP. In those cases, use the `Open` link in each card.
+
+Auto reload is disabled by default. To enable it for a project:
+
+```ts
+export default {
+  harness: {
+    autoRefresh: true,
+    autoRefreshIntervalMs: 10_000,
+    gridColumns: "auto",
+  },
+};
+```
+
+The harness UI also includes an Auto reload checkbox, so you can turn it on or off while comparing variants.
+
+For harness UI development, run `npm run smoke:harness` after `npm run build`. It writes a standalone mocked harness HTML file and prints a `file://` URL, so the harness controls can be checked without starting variant dev servers.
 
 When accepting from the live harness, the baseline dev server is stopped before the selected variant is applied so the baseline preview cannot silently change underneath the comparison.
 
