@@ -3,10 +3,31 @@ import type { NormalizedConfig, Variant } from "../types.js";
 import { renderShellValue, runCommandVector, runShellCommand, shellQuote } from "../utils/command.js";
 import { renderTemplate, renderTemplateList } from "../utils/template.js";
 
+export class CursorCommandError extends Error {
+  constructor(
+    message: string,
+    readonly details: {
+      command: string;
+      exitCode: number | null;
+      timedOut: boolean;
+      outputTail: string;
+    },
+  ) {
+    super(message);
+    this.name = "CursorCommandError";
+  }
+}
+
 export class CursorRunner {
   constructor(private readonly config: NormalizedConfig) {}
 
-  async runVariant(input: { variant: Variant; sessionId: string; logDir: string }): Promise<void> {
+  async runVariant(input: {
+    variant: Variant;
+    sessionId: string;
+    logDir: string;
+    onSpawn?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
+    onExit?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
+  }): Promise<void> {
     const vars = {
       prompt: input.variant.prompt,
       model: this.config.cursor.model,
@@ -25,6 +46,8 @@ export class CursorRunner {
         env: this.config.cursor.env,
         timeoutMs: this.config.cursor.timeoutMs,
         logPath,
+        onSpawn: input.onSpawn,
+        onExit: input.onExit,
       });
       if (result.exitCode !== 0) throwCursorError(result.command, result.exitCode, result.timedOut, result.stderr || result.stdout);
       return;
@@ -36,6 +59,8 @@ export class CursorRunner {
       env: this.config.cursor.env,
       timeoutMs: this.config.cursor.timeoutMs,
       logPath,
+      onSpawn: input.onSpawn,
+      onExit: input.onExit,
     });
     if (result.exitCode !== 0) throwCursorError([this.config.cursor.bin, ...args.map(shellQuote)].join(" "), result.exitCode, result.timedOut, result.stderr || result.stdout);
   }
@@ -46,10 +71,28 @@ function throwCursorError(command: string, exitCode: number | null, timedOut: bo
   const trustHint = /Workspace Trust Required/i.test(output)
     ? "Cursor Agent asked for workspace trust. Add --trust to cursor.args or cursor.command for non-interactive styles-iterator runs."
     : undefined;
-  throw new Error([
-    timedOut ? "Cursor command timed out." : `Cursor command failed with exit code ${exitCode}.`,
+  const interrupted = exitCode === 130 || exitCode === 143 || /\bSIG(INT|TERM|HUP)\b/i.test(output);
+  const message = [
+    interrupted ? "Cursor command interrupted." : timedOut ? "Cursor command timed out." : `Cursor command failed with exit code ${exitCode}.`,
+    "See the variant cursor log for full output.",
     trustHint,
+  ].filter(Boolean).join("\n");
+  throw new CursorCommandError(message, {
     command,
-    tail.trim(),
-  ].filter(Boolean).join("\n"));
+    exitCode,
+    timedOut,
+    outputTail: tail.trim(),
+  });
+}
+
+export function formatCursorErrorForDebug(error: CursorCommandError): string {
+  return [
+    error.message,
+    error.details.command,
+    error.details.outputTail,
+  ].filter(Boolean).join("\n");
+}
+
+export function isInterruptedCursorError(error: unknown): boolean {
+  return error instanceof CursorCommandError && (error.details.exitCode === 130 || error.details.exitCode === 143);
 }

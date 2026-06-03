@@ -299,6 +299,8 @@ styles-iterator accept v03 --strategy apply
 
 ## Cleanup And Removal
 
+Every `styles-iterator run` first stops leftover Cursor Agent, check, prepare, and dev-server processes recorded by previous sessions. This protects repeated runs after crashes, terminal closes, or interrupted sessions without deleting generated worktrees or branches.
+
 Stop servers and remove worktrees:
 
 ```bash

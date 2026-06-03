@@ -147,6 +147,19 @@ export interface VariantRuntime {
   logPath?: string;
 }
 
+export type SessionProcessKind = "cursor" | "prepare" | "check" | "dev-server";
+
+export interface SessionProcess {
+  id: string;
+  kind: SessionProcessKind;
+  pid: number;
+  command: string;
+  cwd: string;
+  startedAt: string;
+  variantId?: string;
+  logPath?: string;
+}
+
 export interface Variant {
   id: string;
   name: string;
@@ -195,6 +208,7 @@ export interface SessionManifest {
   harnessUrl?: string;
   baseline?: BaselineRuntime;
   variants: Variant[];
+  activeProcesses?: SessionProcess[];
 }
 
 export interface RuntimeContext {

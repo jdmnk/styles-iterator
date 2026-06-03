@@ -13,6 +13,8 @@ export interface RunCommandOptions {
   shell?: boolean;
   input?: string;
   detached?: boolean;
+  onSpawn?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
+  onExit?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
 }
 
 const commandPids = new Set<number>();
@@ -40,6 +42,7 @@ export async function runShellCommand(command: string, options: RunCommandOption
       detached,
     });
     if (child.pid) commandPids.add(child.pid);
+    if (child.pid) void options.onSpawn?.({ pid: child.pid, command, cwd: options.cwd, logPath: options.logPath });
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     if (options.timeoutMs && options.timeoutMs > 0) {
@@ -78,11 +81,13 @@ export async function runShellCommand(command: string, options: RunCommandOption
     child.on("error", (error: Error) => {
       stderr += `${error.message}\n`;
       if (child.pid) commandPids.delete(child.pid);
+      if (child.pid) void options.onExit?.({ pid: child.pid, command, cwd: options.cwd, logPath: options.logPath });
     });
 
     child.on("close", (exitCode: number | null, signal: string | null) => {
       if (timer) clearTimeout(timer);
       if (child.pid) commandPids.delete(child.pid);
+      if (child.pid) void options.onExit?.({ pid: child.pid, command, cwd: options.cwd, logPath: options.logPath });
       resolve({
         command,
         cwd: options.cwd,
@@ -121,6 +126,7 @@ export async function runCommandVector(bin: string, args: string[], options: Run
       detached,
     });
     if (child.pid) commandPids.add(child.pid);
+    if (child.pid) void options.onSpawn?.({ pid: child.pid, command: printable, cwd: options.cwd, logPath: options.logPath });
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     if (options.timeoutMs && options.timeoutMs > 0) {
@@ -159,11 +165,13 @@ export async function runCommandVector(bin: string, args: string[], options: Run
     child.on("error", (error: Error) => {
       stderr += `${error.message}\n`;
       if (child.pid) commandPids.delete(child.pid);
+      if (child.pid) void options.onExit?.({ pid: child.pid, command: printable, cwd: options.cwd, logPath: options.logPath });
     });
 
     child.on("close", (exitCode: number | null, signal: string | null) => {
       if (timer) clearTimeout(timer);
       if (child.pid) commandPids.delete(child.pid);
+      if (child.pid) void options.onExit?.({ pid: child.pid, command: printable, cwd: options.cwd, logPath: options.logPath });
       resolve({
         command: printable,
         cwd: options.cwd,

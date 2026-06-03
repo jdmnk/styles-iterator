@@ -7,16 +7,17 @@ import { assertPortsFree } from "../utils/port.js";
 import { runPool } from "../utils/pool.js";
 import { terminateCommandProcesses } from "../utils/command.js";
 import { nowIso } from "../utils/time.js";
-import { CursorRunner } from "../core/cursor.js";
+import { CursorCommandError, CursorRunner, formatCursorErrorForDebug, isInterruptedCursorError } from "../core/cursor.js";
 import { evaluateGuards } from "../core/guards.js";
 import { acceptVariant } from "../core/accept.js";
+import { cleanupRepositoryProcesses } from "../core/cleanup.js";
 import { changedFiles, createWorktree, ensureCleanWorktree, ensureLocalGitExclude, findGitRoot, hasChanges, stagedChangedFiles, stagedDiffStat, stageAll, commitStaged } from "../core/git.js";
 import { runChecks } from "../core/checks.js";
 import { runPrepareCommand, startDevServer } from "../core/devServer.js";
 import { startHarness, type HarnessServer } from "../core/harness.js";
-import { createSession, saveSession } from "../core/session.js";
+import { addActiveProcess, clearActiveProcesses, createSession, removeActiveProcess, saveSession } from "../core/session.js";
 import { loadRuntimeContext } from "../config.js";
-import type { NormalizedConfig, SessionManifest, Variant } from "../types.js";
+import type { NormalizedConfig, SessionManifest, SessionProcessKind, Variant } from "../types.js";
 import { terminateManagedProcesses, terminateProcess } from "../utils/process.js";
 
 export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<void> {
@@ -26,6 +27,10 @@ export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<
   applyRunOverrides(context.config, argv);
 
   await ensureLocalGitExclude(repoRoot);
+  const cleaned = await cleanupRepositoryProcesses(repoRoot);
+  if (cleaned.processes) {
+    log.warn(`Stopped ${cleaned.processes} leftover process${cleaned.processes === 1 ? "" : "es"} from ${cleaned.sessions} previous session${cleaned.sessions === 1 ? "" : "s"}.`);
+  }
   if (context.config.requireClean && !getBooleanFlag(argv.flags, ["allow-dirty"], false)) {
     await ensureCleanWorktree(repoRoot, { ignorePaths: context.configPath ? [context.configPath] : [] });
   }
@@ -117,6 +122,7 @@ async function generateVariant(input: {
     log.info("creating worktree");
     await createWorktree(session.repoRoot, variant.worktreePath, variant.branchName, session.baseCommit);
 
+    const prepareTracker = processTracker(session, "prepare", variant.id);
     await runPrepareCommand({
       cwd: variant.worktreePath,
       config,
@@ -124,14 +130,23 @@ async function generateVariant(input: {
       sessionId: session.id,
       port: variant.port,
       logDir,
+      onSpawn: prepareTracker.onSpawn,
+      onExit: prepareTracker.onExit,
     });
 
     variant.status = "generating";
     await saveSession(session);
     log.info("running Cursor");
     const progress = await startFileChangeProgress({ cwd: variant.worktreePath, log });
+    const cursorTracker = processTracker(session, "cursor", variant.id);
     try {
-      await cursor.runVariant({ variant, sessionId: session.id, logDir });
+      await cursor.runVariant({
+        variant,
+        sessionId: session.id,
+        logDir,
+        onSpawn: cursorTracker.onSpawn,
+        onExit: cursorTracker.onExit,
+      });
     } finally {
       await progress.stop();
     }
@@ -153,6 +168,7 @@ async function generateVariant(input: {
 
     variant.status = "checking";
     await saveSession(session);
+    const checkTracker = processTracker(session, "check", variant.id);
     variant.checks = await runChecks({
       cwd: variant.worktreePath,
       variantId: variant.id,
@@ -160,6 +176,8 @@ async function generateVariant(input: {
       port: variant.port,
       config,
       logDir,
+      onSpawn: checkTracker.onSpawn,
+      onExit: checkTracker.onExit,
     });
     const failedChecks = variant.checks.filter((check) => check.status === "failed");
     if (failedChecks.length && !config.checks.allowFailure) {
@@ -177,11 +195,15 @@ async function generateVariant(input: {
     await saveSession(session);
     log.info(`ready ${variant.commitSha.slice(0, 8)}`);
   } catch (error) {
-    variant.status = "failed";
+    variant.status = isInterruptedCursorError(error) ? "skipped" : "failed";
     variant.error = formatError(error);
     variant.completedAt = nowIso();
     await saveSession(session);
-    log.error(variant.error);
+    if (isInterruptedCursorError(error)) {
+      log.warn("interrupted");
+    } else {
+      log.error(variant.error);
+    }
   }
 }
 
@@ -204,6 +226,7 @@ async function startRuntimeServers(input: {
         sessionId: session.id,
         port: session.baseline.port,
         logDir,
+        ...processTracker(session, "dev-server", "baseline"),
       });
       session.baseline.url = started.url;
       session.baseline.runtime = { pid: started.process.pid, port: started.port, url: started.url, readyAt: nowIso(), logPath: started.process.logPath };
@@ -231,6 +254,7 @@ async function startRuntimeServers(input: {
         sessionId: session.id,
         port: variant.port,
         logDir,
+        ...processTracker(session, "dev-server", variant.id),
       });
       variant.url = started.url;
       variant.runtime = { pid: started.process.pid, port: started.port, url: started.url, readyAt: nowIso(), logPath: started.process.logPath };
@@ -249,6 +273,9 @@ async function startRuntimeServers(input: {
 
 function formatError(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
+  if (error instanceof CursorCommandError) {
+    return process.env.STYLES_ITERATOR_DEBUG ? formatCursorErrorForDebug(error) : error.message;
+  }
   return process.env.STYLES_ITERATOR_DEBUG ? error.stack || error.message : error.message;
 }
 
@@ -270,8 +297,6 @@ async function startFileChangeProgress(input: {
         lastSignature = nextSignature;
         if (files.length) {
           input.log.info(formatChangedFiles(files));
-        } else {
-          input.log.info("no file changes currently");
         }
       } catch {
         // Progress is best effort; final guard/check steps still report real failures.
@@ -306,7 +331,7 @@ function progressFiles(files: string[]): string[] {
 
 function formatChangedFiles(files: string[]): string {
   const sorted = [...files].sort();
-  const shown = sorted.slice(0, 8);
+  const shown = sorted.slice(0, 5);
   const suffix = sorted.length > shown.length ? `, +${sorted.length - shown.length} more` : "";
   const noun = sorted.length === 1 ? "file" : "files";
   return `changed ${sorted.length} ${noun}: ${shown.join(", ")}${suffix}`;
@@ -326,6 +351,7 @@ async function stopRuntimeServers(session: SessionManifest): Promise<void> {
     if (variant.status === "serving") variant.status = "ready";
   }
   await saveSession(session);
+  await clearActiveProcesses(session);
 }
 
 async function stopBaselineServerBeforeAccept(session: SessionManifest): Promise<void> {
@@ -337,6 +363,29 @@ async function stopBaselineServerBeforeAccept(session: SessionManifest): Promise
     session.baseline.status = "skipped";
   }
   await saveSession(session);
+}
+
+function processTracker(session: SessionManifest, kind: SessionProcessKind, variantId: string): {
+  onSpawn: (process: { pid: number; command: string; cwd: string; logPath?: string }) => Promise<void>;
+  onExit: (process: { pid: number }) => Promise<void>;
+} {
+  return {
+    onSpawn: async (process) => {
+      await addActiveProcess(session, {
+        id: `${kind}:${variantId}:${process.pid}`,
+        kind,
+        pid: process.pid,
+        command: process.command,
+        cwd: process.cwd,
+        logPath: process.logPath,
+        variantId,
+        startedAt: nowIso(),
+      });
+    },
+    onExit: async (process) => {
+      await removeActiveProcess(session, process.pid);
+    },
+  };
 }
 
 function portsForSession(session: SessionManifest, config: NormalizedConfig): number[] {
@@ -370,6 +419,7 @@ function installTerminationHandlers(log: Logger): {
   let requested = false;
   let signal: string | undefined;
   let resolveWait: () => void = () => undefined;
+  let cleanupPromise: Promise<void> = Promise.resolve();
   const waitPromise = new Promise<void>((resolve) => {
     resolveWait = resolve;
   });
@@ -379,13 +429,16 @@ function installTerminationHandlers(log: Logger): {
     signal = received;
     process.exitCode = received === "SIGINT" ? 130 : 143;
     log.warn(`Received ${received}; stopping active commands and servers...`);
-    void terminateCommandProcesses();
-    void terminateManagedProcesses();
+    cleanupPromise = Promise.all([
+      terminateCommandProcesses(),
+      terminateManagedProcesses(),
+    ]).then(() => undefined);
     resolveWait();
   };
 
   process.once("SIGINT", onSignal);
   process.once("SIGTERM", onSignal);
+  process.once("SIGHUP", onSignal);
 
   return {
     get requested() {
@@ -394,10 +447,14 @@ function installTerminationHandlers(log: Logger): {
     get signal() {
       return signal;
     },
-    wait: () => waitPromise,
+    wait: async () => {
+      await waitPromise;
+      await cleanupPromise;
+    },
     dispose: () => {
       process.off("SIGINT", onSignal);
       process.off("SIGTERM", onSignal);
+      process.off("SIGHUP", onSignal);
       resolveWait();
     },
   };

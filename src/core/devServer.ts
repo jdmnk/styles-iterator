@@ -18,6 +18,8 @@ export async function runPrepareCommand(input: {
   sessionId: string;
   port: number;
   logDir: string;
+  onSpawn?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
+  onExit?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
 }): Promise<void> {
   const commandTemplate = input.config.app.prepareCommand;
   if (!commandTemplate) return;
@@ -31,6 +33,8 @@ export async function runPrepareCommand(input: {
     env: input.config.app.env,
     timeoutMs: 10 * 60_000,
     logPath: path.join(input.logDir, `${input.variantId}.prepare.log`),
+    onSpawn: input.onSpawn,
+    onExit: input.onExit,
   });
   if (result.exitCode !== 0) {
     throw new Error([`Prepare command failed for ${input.variantId}: ${command}`, result.stderr.trim(), result.stdout.trim()].filter(Boolean).join("\n"));
@@ -44,6 +48,8 @@ export async function startDevServer(input: {
   sessionId: string;
   port: number;
   logDir: string;
+  onSpawn?: (process: { pid: number; command: string; cwd: string; logPath: string }) => void | Promise<void>;
+  onExit?: (process: { pid: number; command: string; cwd: string; logPath: string }) => void | Promise<void>;
 }): Promise<StartedDevServer> {
   const vars = {
     variantId: input.variantId,
@@ -57,6 +63,8 @@ export async function startDevServer(input: {
     cwd: input.cwd,
     env: { ...input.config.app.env, PORT: String(input.port) },
     logPath: path.join(input.logDir, `${input.variantId}.dev.log`),
+    onSpawn: input.onSpawn,
+    onExit: input.onExit,
   });
 
   try {

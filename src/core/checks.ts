@@ -10,6 +10,8 @@ export async function runChecks(input: {
   port: number;
   config: NormalizedConfig;
   logDir: string;
+  onSpawn?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
+  onExit?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
 }): Promise<VariantCheckResult[]> {
   const checks: VariantCheckResult[] = [];
   for (const commandTemplate of input.config.checks.commands) {
@@ -22,6 +24,8 @@ export async function runChecks(input: {
       cwd: input.cwd,
       timeoutMs: input.config.checks.timeoutMs,
       logPath: path.join(input.logDir, `${input.variantId}.check.${checks.length + 1}.log`),
+      onSpawn: input.onSpawn,
+      onExit: input.onExit,
     });
     const status = result.exitCode === 0 ? "passed" : "failed";
     checks.push({

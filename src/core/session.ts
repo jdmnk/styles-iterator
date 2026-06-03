@@ -1,7 +1,7 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { randomUUID } from "node:crypto";
-import type { NormalizedConfig, SessionManifest, Variant } from "../types.js";
+import type { NormalizedConfig, SessionManifest, SessionProcess, Variant } from "../types.js";
 import { ensureDir, pathExists, readJson, writeTextAtomic } from "../utils/fs.js";
 import { slugify } from "../utils/slug.js";
 import { renderTemplate } from "../utils/template.js";
@@ -159,6 +159,26 @@ export async function saveSession(manifest: SessionManifest): Promise<void> {
   if (saveQueues.get(target) === next) saveQueues.delete(target);
 }
 
+export async function addActiveProcess(manifest: SessionManifest, process: SessionProcess): Promise<void> {
+  const existing = manifest.activeProcesses ?? [];
+  manifest.activeProcesses = [...existing.filter((item) => item.pid !== process.pid && item.id !== process.id), process];
+  await saveSession(manifest);
+}
+
+export async function removeActiveProcess(manifest: SessionManifest, pid: number): Promise<void> {
+  const existing = manifest.activeProcesses ?? [];
+  const next = existing.filter((item) => item.pid !== pid);
+  if (next.length === existing.length) return;
+  manifest.activeProcesses = next.length ? next : undefined;
+  await saveSession(manifest);
+}
+
+export async function clearActiveProcesses(manifest: SessionManifest): Promise<void> {
+  if (!manifest.activeProcesses?.length) return;
+  manifest.activeProcesses = undefined;
+  await saveSession(manifest);
+}
+
 export async function loadSession(repoRoot: string, sessionId?: string): Promise<SessionManifest> {
   const resolved = sessionId ?? (await getLatestSessionId(repoRoot));
   if (!resolved) throw new Error("No styles-iterator session found.");
@@ -167,24 +187,27 @@ export async function loadSession(repoRoot: string, sessionId?: string): Promise
   return await readJson<SessionManifest>(manifestPath);
 }
 
-export async function getLatestSessionId(repoRoot: string): Promise<string | undefined> {
+export async function loadSessions(repoRoot: string): Promise<SessionManifest[]> {
   const root = getSessionsRoot(repoRoot);
-  if (!(await pathExists(root))) return undefined;
+  if (!(await pathExists(root))) return [];
   const entries = await fs.readdir(root, { withFileTypes: true });
-  const sessions: Array<{ id: string; createdAt: string }> = [];
+  const sessions: SessionManifest[] = [];
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     const manifestPath = path.join(root, entry.name, "manifest.json");
     if (!(await pathExists(manifestPath))) continue;
     try {
-      const manifest = await readJson<SessionManifest>(manifestPath);
-      sessions.push({ id: entry.name, createdAt: manifest.createdAt });
+      sessions.push(await readJson<SessionManifest>(manifestPath));
     } catch {
       // Ignore broken sessions.
     }
   }
   sessions.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return sessions[0]?.id;
+  return sessions;
+}
+
+export async function getLatestSessionId(repoRoot: string): Promise<string | undefined> {
+  return (await loadSessions(repoRoot))[0]?.id;
 }
 
 export function findVariant(manifest: SessionManifest, variantId: string): Variant {

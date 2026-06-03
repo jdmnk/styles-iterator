@@ -2,30 +2,27 @@ import type { SessionManifest } from "../types.js";
 import { removeIfExists } from "../utils/fs.js";
 import { terminateProcess } from "../utils/process.js";
 import { deleteBranch, removeWorktree } from "./git.js";
-import { saveSession } from "./session.js";
+import { clearActiveProcesses, loadSessions, saveSession } from "./session.js";
+
+export async function cleanupRepositoryProcesses(repoRoot: string): Promise<{ sessions: number; processes: number }> {
+  let sessions = 0;
+  let processes = 0;
+  for (const manifest of await loadSessions(repoRoot)) {
+    const stopped = await stopSessionProcesses(manifest);
+    if (stopped > 0) {
+      sessions += 1;
+      processes += stopped;
+    }
+  }
+  return { sessions, processes };
+}
 
 export async function cleanupSession(input: {
   manifest: SessionManifest;
   deleteBranches?: boolean;
   purgeState?: boolean;
 }): Promise<void> {
-  const pids = [
-    input.manifest.baseline?.runtime?.pid,
-    ...input.manifest.variants.map((variant) => variant.runtime?.pid),
-  ].filter((pid): pid is number => typeof pid === "number");
-
-  await Promise.all(pids.map((pid) => terminateProcess(pid)));
-  if (input.manifest.baseline?.runtime) {
-    input.manifest.baseline.runtime = undefined;
-    if (input.manifest.baseline.status === "ready" || input.manifest.baseline.status === "serving") {
-      input.manifest.baseline.status = "skipped";
-    }
-  }
-  for (const variant of input.manifest.variants) {
-    if (!variant.runtime) continue;
-    variant.runtime = undefined;
-    if (variant.status === "serving") variant.status = "ready";
-  }
+  await stopSessionProcesses(input.manifest);
 
   for (const variant of input.manifest.variants) {
     await removeWorktree(input.manifest.repoRoot, variant.worktreePath);
@@ -37,4 +34,37 @@ export async function cleanupSession(input: {
   } else {
     await saveSession(input.manifest);
   }
+}
+
+export async function stopSessionProcesses(manifest: SessionManifest): Promise<number> {
+  const pids = uniqueNumbers([
+    ...(manifest.activeProcesses ?? []).map((process) => process.pid),
+    manifest.baseline?.runtime?.pid,
+    ...manifest.variants.map((variant) => variant.runtime?.pid),
+  ]);
+
+  await Promise.all(pids.map((pid) => terminateProcess(pid)));
+  if (manifest.baseline?.runtime) {
+    manifest.baseline.runtime = undefined;
+    if (manifest.baseline.status === "ready" || manifest.baseline.status === "serving") {
+      manifest.baseline.status = "skipped";
+    }
+  }
+  for (const variant of manifest.variants) {
+    if (variant.runtime) {
+      variant.runtime = undefined;
+      if (variant.status === "serving") variant.status = "ready";
+    }
+    if (variant.status === "preparing" || variant.status === "generating" || variant.status === "checking") {
+      variant.status = "failed";
+      variant.error = variant.error ?? "Stopped during process cleanup.";
+    }
+  }
+  await clearActiveProcesses(manifest);
+  await saveSession(manifest);
+  return pids.length;
+}
+
+function uniqueNumbers(values: Array<number | undefined>): number[] {
+  return [...new Set(values.filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0))];
 }
