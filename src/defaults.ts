@@ -25,7 +25,7 @@ export function normalizeConfig(input: StylesIteratorConfig = {}): NormalizedCon
     cursor: {
       bin: input.cursor?.bin ?? "agent",
       command: input.cursor?.command,
-      args: input.cursor?.args ?? ["-p", "--model", "{model}", "--output-format", "{outputFormat}", "{prompt}"],
+      args: input.cursor?.args ?? ["-p", "--trust", "--model", "{model}", "--output-format", "{outputFormat}", "{prompt}"],
       model: input.cursor?.model ?? "Composer 2.5",
       outputFormat: input.cursor?.outputFormat ?? "stream-json",
       timeoutMs: input.cursor?.timeoutMs ?? 10 * 60_000,

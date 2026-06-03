@@ -70,7 +70,7 @@ export default {
     model: "Composer 2.5",
     outputFormat: "stream-json",
     timeoutMs: 10 * 60_000,
-    // command: "agent -p --model {model} --output-format {outputFormat} {prompt}",
+    // command: "agent -p --trust --model {model} --output-format {outputFormat} {prompt}",
   },
 
   app: {

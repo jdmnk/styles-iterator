@@ -33,7 +33,7 @@ export async function createSession(input: {
   const stateDir = path.join(getSessionsRoot(input.repoRoot), id);
   const worktreeRoot = input.config.worktreeRoot
     ? path.resolve(input.repoRoot, input.config.worktreeRoot.replace("{sessionId}", id))
-    : path.resolve(path.dirname(input.repoRoot), `${repoName}.styles-iterator`, "worktrees", id);
+    : path.join(getStateRoot(input.repoRoot), "worktrees", id);
 
   const baseCommit = await getHeadCommit(input.repoRoot);
   const baseBranch = await getCurrentBranch(input.repoRoot);

@@ -34,13 +34,16 @@ export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<
   const session = await createSession({ repoRoot, config: context.config, configPath: context.configPath, promptOverride });
   const logDir = path.join(session.stateDir, "logs");
   const termination = installTerminationHandlers(log);
+  const shouldServe = !getBooleanFlag(argv.flags, ["no-serve"], false);
   let harness: HarnessServer | undefined;
 
   try {
-    await assertPortsFree(portsForSession(session, context.config), context.config.harness.host);
+    if (shouldServe) await assertPortsFree(portsForSession(session, context.config), context.config.harness.host);
     log.info(`Created session ${session.id}`);
     log.info(`State: ${session.stateDir}`);
     log.info(`Worktrees: ${session.worktreeRoot}`);
+    log.info(`Logs: ${logDir}`);
+    log.info(`Generating ${session.variants.length} variants with concurrency ${context.config.concurrency}. Cursor Agent can be quiet for several minutes.`);
 
     const cursor = new CursorRunner(context.config);
     try {
@@ -60,7 +63,7 @@ export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<
     await saveSession(session);
     if (termination.requested) return;
 
-    if (getBooleanFlag(argv.flags, ["no-serve"], false)) {
+    if (!shouldServe) {
       log.info("Generation complete. Skipped dev servers and harness because --no-serve was set.");
       return;
     }
@@ -170,7 +173,7 @@ async function generateVariant(input: {
     log.info(`ready ${variant.commitSha.slice(0, 8)}`);
   } catch (error) {
     variant.status = "failed";
-    variant.error = error instanceof Error ? error.stack || error.message : String(error);
+    variant.error = formatError(error);
     variant.completedAt = nowIso();
     await saveSession(session);
     log.error(variant.error);
@@ -204,7 +207,7 @@ async function startRuntimeServers(input: {
       log.info(`baseline ready at ${started.url}`);
     } catch (error) {
       session.baseline.status = "failed";
-      session.baseline.error = error instanceof Error ? error.stack || error.message : String(error);
+      session.baseline.error = formatError(error);
       await saveSession(session);
       log.warn(`baseline failed: ${session.baseline.error}`);
     }
@@ -231,12 +234,17 @@ async function startRuntimeServers(input: {
       childLog.info(`serving at ${started.url}`);
     } catch (error) {
       variant.status = "failed";
-      variant.error = error instanceof Error ? error.stack || error.message : String(error);
+      variant.error = formatError(error);
       await saveSession(session);
       childLog.error(variant.error);
     }
     return variant;
   });
+}
+
+function formatError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  return process.env.STYLES_ITERATOR_DEBUG ? error.stack || error.message : error.message;
 }
 
 async function stopRuntimeServers(session: SessionManifest): Promise<void> {

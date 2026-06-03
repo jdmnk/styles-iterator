@@ -47,7 +47,7 @@ Requirements:
 The CLI will:
 
 1. require a clean base Git worktree by default, except for the loaded `styles-iterator.config.*`
-2. create one branch and Git worktree per variant
+2. create one branch and Git worktree per variant under `.styles-iterator/worktrees/`
 3. run Cursor Agent CLI against each worktree using `Composer 2.5` by default
 4. run configured checks such as lint and typecheck
 5. commit each successful variant on its own branch
@@ -180,13 +180,23 @@ styles-iterator accept <variant-id> [--strategy cherry-pick|squash|apply] [--ses
 styles-iterator cleanup [session-id] [--delete-branches] [--purge]
 ```
 
+## What Happens During Run
+
+After `styles-iterator run`, the CLI creates a session under `.styles-iterator/sessions/{sessionId}` and one Git worktree per variant under `.styles-iterator/worktrees/{sessionId}`.
+
+While a variant is at `running Cursor`, Cursor Agent is generating changes inside that variant worktree. This can be quiet for several minutes. Raw Cursor output is written to `.styles-iterator/sessions/{sessionId}/logs/{variantId}.cursor.log`.
+
+When generation finishes, `styles-iterator` guards the changed files, runs configured checks, commits each successful variant on its generated branch, starts one dev server per ready variant plus the baseline, and opens the comparison harness.
+
 ## Cursor Agent CLI Configuration
 
 The default command is equivalent to:
 
 ```bash
-agent -p --model "Composer 2.5" --output-format stream-json "<prompt>"
+agent -p --trust --model "Composer 2.5" --output-format stream-json "<prompt>"
 ```
+
+`--trust` is included because `styles-iterator` runs Cursor Agent in freshly-created Git worktrees. Without it, Cursor Agent may stop on each variant and ask whether that worktree directory is trusted. This does not enable `--yolo`/`--force`.
 
 Older Cursor Agent installs may only expose `cursor-agent`. To use that compatibility command:
 
@@ -203,13 +213,14 @@ If your installed Cursor Agent CLI uses a different command shape, configure it 
 ```ts
 export default {
   cursor: {
-    command: "agent -p --model {model} --output-format {outputFormat} {prompt}",
+    command: "agent -p --trust --model {model} --output-format {outputFormat} {prompt}",
     model: "Composer 2.5",
   },
 };
 ```
 
 Values inserted into `cursor.command` are shell-quoted automatically, so multiline prompts and model names with spaces are safe in the template form above.
+If you override `cursor.args` or `cursor.command`, keep `--trust` unless you want to approve each generated worktree interactively.
 
 Supported template variables include:
 

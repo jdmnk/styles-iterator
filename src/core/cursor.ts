@@ -43,8 +43,12 @@ export class CursorRunner {
 
 function throwCursorError(command: string, exitCode: number | null, timedOut: boolean, output: string): never {
   const tail = output.length > 4000 ? output.slice(output.length - 4000) : output;
+  const trustHint = /Workspace Trust Required/i.test(output)
+    ? "Cursor Agent asked for workspace trust. Add --trust to cursor.args or cursor.command for non-interactive styles-iterator runs."
+    : undefined;
   throw new Error([
     timedOut ? "Cursor command timed out." : `Cursor command failed with exit code ${exitCode}.`,
+    trustHint,
     command,
     tail.trim(),
   ].filter(Boolean).join("\n"));
