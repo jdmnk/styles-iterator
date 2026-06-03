@@ -19,6 +19,7 @@ Usage:
   styles-iterator init [--format ts|mjs] [--force]
   styles-iterator doctor [--config <path>]
   styles-iterator run [prompt] [--count 6] [--concurrency 3] [--model "Composer 2.5"] [--no-open] [--no-serve]
+  styles-iterator serve [session-id] [--config <path>] [--no-open]
   styles-iterator list [--session <id>]
   styles-iterator diff <variant-id> [--session <id>]
   styles-iterator accept <variant-id> [--strategy cherry-pick|squash|apply] [--session <id>] [--cleanup]
@@ -174,6 +175,7 @@ export default {
 styles-iterator init [--format ts|mjs] [--force]
 styles-iterator doctor [--config <path>]
 styles-iterator run [prompt] [--count 6] [--concurrency 3] [--model "Composer 2.5"] [--no-open] [--no-serve]
+styles-iterator serve [session-id] [--config <path>] [--no-open]
 styles-iterator list [--session <id>]
 styles-iterator diff <variant-id> [--session <id>]
 styles-iterator accept <variant-id> [--strategy cherry-pick|squash|apply] [--session <id>] [--cleanup]
@@ -187,6 +189,8 @@ After `styles-iterator run`, the CLI creates a session under `.styles-iterator/s
 While a variant is at `running Cursor`, Cursor Agent is generating changes inside that variant worktree. The terminal prints changed-file summaries as the worktree changes, and raw Cursor output is written to `.styles-iterator/sessions/{sessionId}/logs/{variantId}.cursor.log`.
 
 When generation finishes, `styles-iterator` guards the changed files, runs configured checks, commits each successful variant on its generated branch, starts one dev server per ready variant plus the baseline, and opens the comparison harness.
+
+If generation succeeded but starting dev servers failed, fix `app.devCommand` in your config and run `styles-iterator serve --session <session-id>`. `serve` reuses the existing generated worktrees and commits, starts only the dev servers plus harness, and does not run Cursor again. It prints the harness URL immediately, then logs each dev server command, cwd, log file, PID, and final preview URL as servers become ready. Omitting `--session` resumes the latest session; `resume` is an alias for `serve`.
 
 ## Cursor Agent CLI Configuration
 
@@ -221,6 +225,7 @@ export default {
 
 Values inserted into `cursor.command` are shell-quoted automatically, so multiline prompts and model names with spaces are safe in the template form above.
 If you override `cursor.args` or `cursor.command`, keep `--trust` unless you want to approve each generated worktree interactively.
+Cursor Agent launches are staggered by 1.5 seconds by default to avoid races in Cursor's shared `~/.cursor/cli-config.json`. Set `STYLES_ITERATOR_CURSOR_LAUNCH_STAGGER_MS=0` to disable that delay, or increase it if your Cursor install still hits config-file rename errors under high concurrency.
 
 Supported template variables include:
 

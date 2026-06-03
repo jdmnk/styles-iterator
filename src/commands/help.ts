@@ -7,6 +7,7 @@ Usage:
   styles-iterator init [--format ts|mjs] [--force]
   styles-iterator doctor [--config <path>]
   styles-iterator run [prompt] [--count 6] [--concurrency 3] [--model "Composer 2.5"] [--no-open] [--no-serve]
+  styles-iterator serve [session-id] [--config <path>] [--no-open]
   styles-iterator list [--session <id>]
   styles-iterator diff <variant-id> [--session <id>]
   styles-iterator accept <variant-id> [--strategy cherry-pick|squash|apply] [--session <id>] [--cleanup]
@@ -22,5 +23,9 @@ Common run flags:
   --no-baseline        Do not run the baseline app
   --no-open            Do not open the harness automatically
   --no-serve           Generate variants only; skip dev servers and harness
+
+Serve/resume:
+  serve starts dev servers and the harness for an existing session without running Cursor.
+  resume is an alias for serve.
 `;
 }

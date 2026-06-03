@@ -8,6 +8,7 @@ import { diffCommand } from "./commands/diff.js";
 import { acceptCommand } from "./commands/accept.js";
 import { cleanupCommand } from "./commands/cleanup.js";
 import { doctorCommand } from "./commands/doctor.js";
+import { serveCommand } from "./commands/serve.js";
 import { helpText } from "./commands/help.js";
 
 const logger = new Logger(process.env.STYLES_ITERATOR_DEBUG ? "debug" : "info");
@@ -34,6 +35,10 @@ async function main(): Promise<void> {
       return;
     case "run":
       await runCommand(argv, logger);
+      return;
+    case "serve":
+    case "resume":
+      await serveCommand(argv, logger);
       return;
     case "list":
     case "ls":

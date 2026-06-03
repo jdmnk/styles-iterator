@@ -5,7 +5,7 @@ import { getBooleanFlag, getNumberFlag, getRepeatedFlag, getStringFlag } from ".
 import { Logger } from "../utils/logger.js";
 import { assertPortsFree } from "../utils/port.js";
 import { runPool } from "../utils/pool.js";
-import { terminateCommandProcesses } from "../utils/command.js";
+import { installTerminationHandlers } from "../utils/termination.js";
 import { nowIso } from "../utils/time.js";
 import { CursorCommandError, CursorRunner, formatCursorErrorForDebug, isInterruptedCursorError } from "../core/cursor.js";
 import { evaluateGuards } from "../core/guards.js";
@@ -13,12 +13,12 @@ import { acceptVariant } from "../core/accept.js";
 import { cleanupRepositoryProcesses } from "../core/cleanup.js";
 import { changedFiles, createWorktree, ensureCleanWorktree, ensureLocalGitExclude, findGitRoot, hasChanges, stagedChangedFiles, stagedDiffStat, stageAll, commitStaged } from "../core/git.js";
 import { runChecks } from "../core/checks.js";
-import { runPrepareCommand, startDevServer } from "../core/devServer.js";
+import { runPrepareCommand } from "../core/devServer.js";
 import { startHarness, type HarnessServer } from "../core/harness.js";
-import { addActiveProcess, clearActiveProcesses, createSession, removeActiveProcess, saveSession } from "../core/session.js";
+import { portsForSession, processTracker, startRuntimeServers, stopBaselineServerBeforeAccept, stopRuntimeServers } from "../core/runtime.js";
+import { createSession, saveSession } from "../core/session.js";
 import { loadRuntimeContext } from "../config.js";
-import type { NormalizedConfig, SessionManifest, SessionProcessKind, Variant } from "../types.js";
-import { terminateManagedProcesses, terminateProcess } from "../utils/process.js";
+import type { NormalizedConfig, SessionManifest, Variant } from "../types.js";
 
 export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<void> {
   const repoRoot = await findGitRoot(process.cwd());
@@ -43,7 +43,7 @@ export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<
   let harness: HarnessServer | undefined;
 
   try {
-    if (shouldServe) await assertPortsFree(portsForSession(session, context.config), context.config.harness.host);
+    if (shouldServe) await assertPortsFree(portsForSession(session), context.config.harness.host);
     log.info(`Created session ${session.id}`);
     log.info(`State: ${session.stateDir}`);
     log.info(`Worktrees: ${session.worktreeRoot}`);
@@ -207,70 +207,6 @@ async function generateVariant(input: {
   }
 }
 
-async function startRuntimeServers(input: {
-  session: SessionManifest;
-  config: NormalizedConfig;
-  logDir: string;
-  log: Logger;
-}): Promise<void> {
-  const { session, config, logDir, log } = input;
-
-  if (session.baseline) {
-    try {
-      session.baseline.status = "serving";
-      await saveSession(session);
-      const started = await startDevServer({
-        cwd: session.baseline.rootPath,
-        config,
-        variantId: "baseline",
-        sessionId: session.id,
-        port: session.baseline.port,
-        logDir,
-        ...processTracker(session, "dev-server", "baseline"),
-      });
-      session.baseline.url = started.url;
-      session.baseline.runtime = { pid: started.process.pid, port: started.port, url: started.url, readyAt: nowIso(), logPath: started.process.logPath };
-      session.baseline.status = "ready";
-      await saveSession(session);
-      log.info(`baseline ready at ${started.url}`);
-    } catch (error) {
-      session.baseline.status = "failed";
-      session.baseline.error = formatError(error);
-      await saveSession(session);
-      log.warn(`baseline failed: ${session.baseline.error}`);
-    }
-  }
-
-  const runnable = session.variants.filter((variant) => variant.status === "ready" && variant.commitSha);
-  await runPool(runnable, config.concurrency, async (variant) => {
-    const childLog = log.child(variant.id);
-    try {
-      variant.status = "serving";
-      await saveSession(session);
-      const started = await startDevServer({
-        cwd: variant.worktreePath,
-        config,
-        variantId: variant.id,
-        sessionId: session.id,
-        port: variant.port,
-        logDir,
-        ...processTracker(session, "dev-server", variant.id),
-      });
-      variant.url = started.url;
-      variant.runtime = { pid: started.process.pid, port: started.port, url: started.url, readyAt: nowIso(), logPath: started.process.logPath };
-      variant.status = "ready";
-      await saveSession(session);
-      childLog.info(`serving at ${started.url}`);
-    } catch (error) {
-      variant.status = "failed";
-      variant.error = formatError(error);
-      await saveSession(session);
-      childLog.error(variant.error);
-    }
-    return variant;
-  });
-}
-
 function formatError(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
   if (error instanceof CursorCommandError) {
@@ -337,64 +273,6 @@ function formatChangedFiles(files: string[]): string {
   return `changed ${sorted.length} ${noun}: ${shown.join(", ")}${suffix}`;
 }
 
-async function stopRuntimeServers(session: SessionManifest): Promise<void> {
-  const pids = [session.baseline?.runtime?.pid, ...session.variants.map((variant) => variant.runtime?.pid)]
-    .filter((pid): pid is number => typeof pid === "number");
-  await Promise.all(pids.map((pid) => terminateProcess(pid)));
-  if (session.baseline?.runtime) {
-    session.baseline.runtime = undefined;
-    if (session.baseline.status === "ready" || session.baseline.status === "serving") session.baseline.status = "skipped";
-  }
-  for (const variant of session.variants) {
-    if (!variant.runtime) continue;
-    variant.runtime = undefined;
-    if (variant.status === "serving") variant.status = "ready";
-  }
-  await saveSession(session);
-  await clearActiveProcesses(session);
-}
-
-async function stopBaselineServerBeforeAccept(session: SessionManifest): Promise<void> {
-  const pid = session.baseline?.runtime?.pid;
-  if (!pid) return;
-  await terminateProcess(pid);
-  if (session.baseline) {
-    session.baseline.runtime = undefined;
-    session.baseline.status = "skipped";
-  }
-  await saveSession(session);
-}
-
-function processTracker(session: SessionManifest, kind: SessionProcessKind, variantId: string): {
-  onSpawn: (process: { pid: number; command: string; cwd: string; logPath?: string }) => Promise<void>;
-  onExit: (process: { pid: number }) => Promise<void>;
-} {
-  return {
-    onSpawn: async (process) => {
-      await addActiveProcess(session, {
-        id: `${kind}:${variantId}:${process.pid}`,
-        kind,
-        pid: process.pid,
-        command: process.command,
-        cwd: process.cwd,
-        logPath: process.logPath,
-        variantId,
-        startedAt: nowIso(),
-      });
-    },
-    onExit: async (process) => {
-      await removeActiveProcess(session, process.pid);
-    },
-  };
-}
-
-function portsForSession(session: SessionManifest, config: NormalizedConfig): number[] {
-  const ports = session.variants.map((variant) => variant.port);
-  if (session.baseline) ports.push(session.baseline.port);
-  void config;
-  return ports;
-}
-
 function applyRunOverrides(config: NormalizedConfig, argv: ParsedArgv): void {
   const count = getNumberFlag(argv.flags, ["count", "n"]);
   if (count !== undefined) config.count = Math.max(1, Math.floor(count));
@@ -408,54 +286,4 @@ function applyRunOverrides(config: NormalizedConfig, argv: ParsedArgv): void {
   if (getBooleanFlag(argv.flags, ["no-baseline"], false)) config.includeBaseline = false;
   const routes = getRepeatedFlag(argv.flags, ["route", "r"]);
   if (routes.length) config.routes = routes;
-}
-
-function installTerminationHandlers(log: Logger): {
-  readonly requested: boolean;
-  readonly signal: string | undefined;
-  wait: () => Promise<void>;
-  dispose: () => void;
-} {
-  let requested = false;
-  let signal: string | undefined;
-  let resolveWait: () => void = () => undefined;
-  let cleanupPromise: Promise<void> = Promise.resolve();
-  const waitPromise = new Promise<void>((resolve) => {
-    resolveWait = resolve;
-  });
-  const onSignal = (received: string): void => {
-    if (requested) return;
-    requested = true;
-    signal = received;
-    process.exitCode = received === "SIGINT" ? 130 : 143;
-    log.warn(`Received ${received}; stopping active commands and servers...`);
-    cleanupPromise = Promise.all([
-      terminateCommandProcesses(),
-      terminateManagedProcesses(),
-    ]).then(() => undefined);
-    resolveWait();
-  };
-
-  process.once("SIGINT", onSignal);
-  process.once("SIGTERM", onSignal);
-  process.once("SIGHUP", onSignal);
-
-  return {
-    get requested() {
-      return requested;
-    },
-    get signal() {
-      return signal;
-    },
-    wait: async () => {
-      await waitPromise;
-      await cleanupPromise;
-    },
-    dispose: () => {
-      process.off("SIGINT", onSignal);
-      process.off("SIGTERM", onSignal);
-      process.off("SIGHUP", onSignal);
-      resolveWait();
-    },
-  };
 }
