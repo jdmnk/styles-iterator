@@ -184,7 +184,7 @@ styles-iterator cleanup [session-id] [--delete-branches] [--purge]
 
 After `styles-iterator run`, the CLI creates a session under `.styles-iterator/sessions/{sessionId}` and one Git worktree per variant under `.styles-iterator/worktrees/{sessionId}`.
 
-While a variant is at `running Cursor`, Cursor Agent is generating changes inside that variant worktree. This can be quiet for several minutes. Raw Cursor output is written to `.styles-iterator/sessions/{sessionId}/logs/{variantId}.cursor.log`.
+While a variant is at `running Cursor`, Cursor Agent is generating changes inside that variant worktree. The terminal prints changed-file summaries as the worktree changes, and raw Cursor output is written to `.styles-iterator/sessions/{sessionId}/logs/{variantId}.cursor.log`.
 
 When generation finishes, `styles-iterator` guards the changed files, runs configured checks, commits each successful variant on its generated branch, starts one dev server per ready variant plus the baseline, and opens the comparison harness.
 

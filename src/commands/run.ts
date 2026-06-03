@@ -129,7 +129,12 @@ async function generateVariant(input: {
     variant.status = "generating";
     await saveSession(session);
     log.info("running Cursor");
-    await cursor.runVariant({ variant, sessionId: session.id, logDir });
+    const progress = await startFileChangeProgress({ cwd: variant.worktreePath, log });
+    try {
+      await cursor.runVariant({ variant, sessionId: session.id, logDir });
+    } finally {
+      await progress.stop();
+    }
 
     const summaryPath = path.join(variant.worktreePath, ".styles-iterator-summary.md");
     variant.summary = await fs.readFile(summaryPath, "utf8").catch(() => undefined);
@@ -245,6 +250,66 @@ async function startRuntimeServers(input: {
 function formatError(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
   return process.env.STYLES_ITERATOR_DEBUG ? error.stack || error.message : error.message;
+}
+
+async function startFileChangeProgress(input: {
+  cwd: string;
+  log: Logger;
+}): Promise<{ stop: () => Promise<void> }> {
+  let stopped = false;
+  let checking: Promise<void> | undefined;
+  let lastSignature = signature(progressFiles(await changedFiles(input.cwd).catch(() => [])));
+
+  const check = async (): Promise<void> => {
+    if (checking) return;
+    checking = (async () => {
+      try {
+        const files = progressFiles(await changedFiles(input.cwd));
+        const nextSignature = signature(files);
+        if (nextSignature === lastSignature) return;
+        lastSignature = nextSignature;
+        if (files.length) {
+          input.log.info(formatChangedFiles(files));
+        } else {
+          input.log.info("no file changes currently");
+        }
+      } catch {
+        // Progress is best effort; final guard/check steps still report real failures.
+      } finally {
+        checking = undefined;
+      }
+    })();
+    await checking;
+  };
+
+  const interval = setInterval(() => {
+    if (!stopped) void check();
+  }, 3_000);
+
+  return {
+    stop: async () => {
+      stopped = true;
+      clearInterval(interval);
+      if (checking) await checking;
+      await check();
+    },
+  };
+}
+
+function signature(files: string[]): string {
+  return [...files].sort().join("\0");
+}
+
+function progressFiles(files: string[]): string[] {
+  return files.filter((file) => file !== ".styles-iterator-summary.md");
+}
+
+function formatChangedFiles(files: string[]): string {
+  const sorted = [...files].sort();
+  const shown = sorted.slice(0, 8);
+  const suffix = sorted.length > shown.length ? `, +${sorted.length - shown.length} more` : "";
+  const noun = sorted.length === 1 ? "file" : "files";
+  return `changed ${sorted.length} ${noun}: ${shown.join(", ")}${suffix}`;
 }
 
 async function stopRuntimeServers(session: SessionManifest): Promise<void> {

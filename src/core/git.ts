@@ -36,7 +36,7 @@ export async function getCurrentBranch(repoRoot: string): Promise<string> {
 }
 
 export async function getStatusPorcelain(repoRoot: string, options: { excludePaths?: string[] } = {}): Promise<string> {
-  const args = ["status", "--porcelain=v1"];
+  const args = ["status", "--porcelain=v1", "--untracked-files=all"];
   const excludes = gitRelativePaths(repoRoot, options.excludePaths ?? []);
   if (excludes.length) {
     args.push("--", ".", ...excludes.map((item) => `:(exclude)${item}`));
