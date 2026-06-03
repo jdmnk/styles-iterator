@@ -277,8 +277,8 @@ The harness starts at `http://127.0.0.1:8787` by default. It shows:
 - route selector
 - responsive viewport mode by default, plus fixed viewport presets
 - zoom control for fitting large viewports
-- resizable preview windows
-- grid column control
+- draggable and resizable preview windows powered by the local `gridstack` dependency
+- grid layout presets
 - close and reopen controls for preview windows
 - manual reload, plus opt-in auto reload
 - ready-only filtering

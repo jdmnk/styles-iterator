@@ -2,88 +2,154 @@ export const harnessCss = `
 :root {
   color-scheme: light dark;
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  background: #101010;
-  color: #f2f2f2;
+  background: #0f0f10;
+  color: #eeeeee;
+  --bg: #0f0f10;
+  --panel: #171718;
+  --panel-2: #1d1d1f;
+  --border: #303034;
+  --border-soft: #242428;
+  --text: #eeeeee;
+  --muted: #a5a5aa;
+  --quiet: #7f7f86;
+  --control: #202024;
+  --control-hover: #29292e;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: #101010; }
+html, body { min-height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); }
 .header {
   position: sticky;
   top: 0;
-  z-index: 5;
+  z-index: 50;
   display: grid;
-  gap: 12px;
-  padding: 14px 18px;
-  background: #101010;
-  border-bottom: 1px solid #2a2a2a;
+  gap: 10px;
+  padding: 12px 16px;
+  background: color-mix(in srgb, var(--bg) 94%, black);
+  border-bottom: 1px solid var(--border);
 }
-.header-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-h1 { font-size: 15px; margin: 0; letter-spacing: 0; }
-.meta { color: #a8a8a8; font-size: 12px; }
-label { display: inline-flex; align-items: center; gap: 6px; color: #c6c6c6; font-size: 12px; }
+.header-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+h1 { font-size: 14px; font-weight: 650; margin: 0; letter-spacing: 0; }
+.meta { color: var(--muted); font-size: 12px; }
+label { display: inline-flex; align-items: center; gap: 6px; color: #d5d5d8; font-size: 12px; }
 input[type="checkbox"] { margin: 0; }
-select, button {
-  border: 1px solid #3a3a3a;
+select, button, .actions a {
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: #1b1b1b;
-  color: #f2f2f2;
-  padding: 8px 10px;
+  background: var(--control);
+  color: var(--text);
+  padding: 7px 9px;
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 1.2;
 }
 button { cursor: pointer; }
-button:hover { background: #242424; }
+button:hover, .actions a:hover { background: var(--control-hover); }
 button:disabled { cursor: not-allowed; opacity: 0.5; }
 .closed-tray {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  color: #a8a8a8;
+  color: var(--muted);
   font-size: 12px;
 }
 .closed-tray button { padding: 6px 8px; font-size: 12px; }
-.grid {
-  display: grid;
-  gap: 16px;
-  padding: 16px;
-  align-items: start;
-  overflow-x: auto;
+.workspace {
+  padding: 14px;
 }
-.card {
-  min-width: 0;
-  min-height: 320px;
-  border: 1px solid #2b2b2b;
+.grid-stack {
+  min-height: calc(100vh - 112px);
+}
+.grid-stack-item-content {
+  display: grid;
+  grid-template-rows: 58px 1fr;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: #171717;
+  background: var(--panel);
   overflow: hidden;
-  resize: both;
 }
-.card-header {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border-bottom: 1px solid #252525;
+.window-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  padding: 10px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--panel-2);
 }
-.card-title { display: flex; justify-content: space-between; gap: 8px; align-items: start; }
-.name { font-weight: 700; font-size: 13px; }
-.id { color: #a8a8a8; font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.window-title { min-width: 0; display: grid; gap: 4px; }
+.title-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.drag-handle {
+  flex: 0 0 auto;
+  color: var(--quiet);
+  cursor: grab;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 2px;
+}
+.drag-handle:active { cursor: grabbing; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; font-size: 13px; }
+.id { color: var(--muted); font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status { font-size: 11px; padding: 3px 7px; border-radius: 7px; background: #2a2a2a; color: #dedede; white-space: nowrap; }
 .status.ready { background: #173324; color: #b9f2cf; }
 .status.failed { background: #3b171a; color: #ffd1d6; }
 .status.accepted { background: #31301d; color: #f4e8a8; }
-.actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.actions a { color: #ededed; text-decoration: none; font-size: 12px; padding: 8px 10px; border: 1px solid #3a3a3a; border-radius: 8px; }
-.summary, .diff { color: #d0d0d0; font-size: 12px; line-height: 1.5; white-space: pre-wrap; max-height: 180px; overflow: auto; background: #101010; padding: 10px; border-radius: 8px; }
+.actions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.actions a { text-decoration: none; }
+.actions .meta-action { color: #d5d5d8; }
+.summary, .diff, .modal-body { color: #d0d0d0; font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
 .frame-shell {
   overflow: auto;
-  background: #0b0b0b;
-  min-height: 180px;
-  resize: both;
+  background: #080808;
+  min-height: 0;
+  height: 100%;
 }
 iframe { display: block; border: 0; background: white; transform-origin: top left; }
-.empty { padding: 40px; color: #a8a8a8; }
+.empty { padding: 36px; color: var(--muted); font-size: 13px; }
 .error { color: #fecdd3; font-size: 12px; white-space: pre-wrap; }
+.grid-stack-placeholder > .placeholder-content {
+  background: #202024;
+  border: 1px dashed #59595f;
+  border-radius: 8px;
+}
+.ui-resizable-handle {
+  opacity: 0.75;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.6);
+}
+.modal {
+  width: min(760px, 100%);
+  max-height: min(720px, calc(100vh - 48px));
+  display: grid;
+  grid-template-rows: auto 1fr;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--panel-2);
+}
+.modal-title { font-size: 13px; font-weight: 650; }
+.modal-body {
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+}
 `;
 
 export const harnessHtml = `<!doctype html>
@@ -92,10 +158,12 @@ export const harnessHtml = `<!doctype html>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>styles-iterator</title>
+  <link rel="stylesheet" href="/vendor/gridstack.css" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <div id="app"></div>
+  <script src="/vendor/gridstack.js"></script>
   <script src="/client.js"></script>
 </body>
 </html>`;
@@ -114,6 +182,8 @@ const state = {
   gridColumns: "auto",
   closedIds: new Set(),
   cards: new Map(),
+  grid: null,
+  layoutKey: "",
   defaultsApplied: false,
   session: null,
 };
@@ -180,10 +250,22 @@ function ensureLayout(root) {
   header.className = "header";
   root.appendChild(header);
 
-  const grid = document.createElement("main");
+  const workspace = document.createElement("main");
+  workspace.className = "workspace";
+  const grid = document.createElement("div");
   grid.id = "preview-grid";
-  grid.className = "grid";
-  root.appendChild(grid);
+  grid.className = "grid-stack";
+  workspace.appendChild(grid);
+  root.appendChild(workspace);
+  state.grid = GridStack.init({
+    column: 12,
+    cellHeight: 96,
+    margin: 12,
+    float: false,
+    draggable: { handle: ".drag-handle" },
+    resizable: { handles: "e,se,s,sw,w" },
+    alwaysShowResizeHandle: true,
+  }, grid);
 }
 
 function renderHeader(session) {
@@ -247,6 +329,7 @@ function renderHeader(session) {
   ], String(state.gridColumns));
   header.querySelector("#grid-select").addEventListener("change", (event) => {
     state.gridColumns = normalizeGridColumns(event.target.value);
+    state.layoutKey = "";
     render();
   });
 
@@ -304,33 +387,40 @@ function renderGrid(session) {
   const viewport = resolveViewport(session);
   const scale = Number(state.scale) || 1;
   const grid = document.getElementById("preview-grid");
-  grid.style.gridTemplateColumns = gridTemplateColumns(state.gridColumns);
+  if (!state.grid) return;
   const visibleKeys = new Set();
-  for (const item of collectItems(session)) {
-    if (state.readyOnly && item.status !== "ready") continue;
-    if (state.closedIds.has(itemKey(item))) continue;
+  const visibleItems = collectItems(session).filter((item) => {
+    if (state.readyOnly && item.status !== "ready") return false;
+    if (state.closedIds.has(itemKey(item))) return false;
+    return true;
+  });
+  for (const item of visibleItems) {
     const key = itemKey(item);
     visibleKeys.add(key);
     let card = state.cards.get(key);
     if (!card) {
       card = document.createElement("article");
-      card.className = "card";
+      card.className = "grid-stack-item";
       card.dataset.key = key;
-      card.innerHTML = '<div class="card-header"></div><div class="frame-shell"></div>';
+      card.innerHTML = '<div class="grid-stack-item-content"><div class="window-header"></div><div class="frame-shell"></div></div>';
       state.cards.set(key, card);
+      grid.appendChild(card);
+      state.grid.makeWidget(card, defaultWidgetOptions(visibleItems.length));
     }
     updateCard(card, item, viewport, scale);
-    if (card.parentElement !== grid) grid.appendChild(card);
   }
 
   for (const [key, card] of state.cards) {
     if (visibleKeys.has(key)) continue;
-    card.remove();
+    if (state.grid && card.parentElement) state.grid.removeWidget(card, true, false);
+    else card.remove();
     state.cards.delete(key);
   }
 
+  applyGridLayout(visibleItems);
+
   if (!visibleKeys.size) {
-    grid.innerHTML = '<div class="empty">No visible previews.</div>';
+    if (!grid.querySelector(":scope > .empty")) grid.innerHTML = '<div class="empty">No visible previews.</div>';
   } else {
     const empty = grid.querySelector(":scope > .empty");
     if (empty) empty.remove();
@@ -342,31 +432,39 @@ function updateCard(card, item, viewport, scale) {
     const url = item.url ? routeUrl(item.url, state.route) : "about:blank";
     const statusClass = item.acceptedAt ? "accepted" : item.status === "ready" ? "ready" : item.status === "failed" ? "failed" : "";
     const statusText = item.acceptedAt ? "accepted" : item.status || "unknown";
-    const header = card.querySelector(".card-header");
+    const header = card.querySelector(".window-header");
     header.innerHTML = [
-      '<div class="card-title">',
-        '<div>',
+      '<div class="window-title">',
+        '<div class="title-line">',
+          '<span class="drag-handle" title="Drag to move">⋮⋮</span>',
           '<div class="name">' + escapeHtml(item.name || item.id) + '</div>',
-          '<div class="id">' + escapeHtml(item.id) + (item.commitSha ? " · " + escapeHtml(item.commitSha.slice(0, 8)) : "") + (item.acceptedStrategy ? " · " + escapeHtml(item.acceptedStrategy) : "") + '</div>',
         '</div>',
-        '<span class="status ' + statusClass + '">' + escapeHtml(statusText) + '</span>',
+        '<div class="id">' + escapeHtml(item.id) + (item.commitSha ? " · " + escapeHtml(item.commitSha.slice(0, 8)) : "") + (item.acceptedStrategy ? " · " + escapeHtml(item.acceptedStrategy) : "") + '</div>',
       '</div>',
       '<div class="actions">',
+        '<span class="status ' + statusClass + '">' + escapeHtml(statusText) + '</span>',
+        item.diffStat ? '<button type="button" class="meta-action diff-window">Diff</button>' : '',
+        item.summary ? '<button type="button" class="meta-action summary-window">Summary</button>' : '',
+        item.error ? '<button type="button" class="meta-action error-window">Error</button>' : '',
         '<a href="' + escapeAttr(url) + '" target="_blank" rel="noreferrer">Open</a>',
         ready ? '<button type="button" class="reload-window">Reload</button>' : '',
         '<button type="button" class="close-window">Close</button>',
         item.kind === "variant" ? '<button type="button" class="accept-window" ' + (!item.commitSha || item.acceptedAt ? "disabled" : "") + '>Accept</button>' : '',
       '</div>',
-      item.error ? '<div class="error">' + escapeHtml(item.error) + '</div>' : '',
-      item.diffStat ? '<details><summary>Diff stat</summary><div class="diff">' + escapeHtml(item.diffStat) + '</div></details>' : '',
-      item.summary ? '<details><summary>Summary</summary><div class="summary">' + escapeHtml(item.summary) + '</div></details>' : '',
     ].join("");
 
     const key = itemKey(item);
+    const diff = header.querySelector(".diff-window");
+    if (diff) diff.addEventListener("click", () => showModal("Diff stat · " + (item.name || item.id), item.diffStat));
+    const summary = header.querySelector(".summary-window");
+    if (summary) summary.addEventListener("click", () => showModal("Summary · " + (item.name || item.id), item.summary));
+    const error = header.querySelector(".error-window");
+    if (error) error.addEventListener("click", () => showModal("Error · " + (item.name || item.id), item.error));
     const reload = header.querySelector(".reload-window");
     if (reload) reload.addEventListener("click", () => reloadFrame(key));
     header.querySelector(".close-window").addEventListener("click", () => {
       state.closedIds.add(key);
+      state.layoutKey = "";
       render();
     });
     const accept = header.querySelector(".accept-window");
@@ -392,7 +490,7 @@ function renderFrame(shell, input) {
 
   if (input.viewport.responsive) {
     if (shell.dataset.frameSizeKey !== "responsive") {
-      shell.style.height = "720px";
+      shell.style.removeProperty("height");
       shell.dataset.frameSizeKey = "responsive";
     }
     frame.removeAttribute("width");
@@ -403,7 +501,7 @@ function renderFrame(shell, input) {
   } else {
     const sizeKey = input.viewport.name + ":" + input.scale;
     if (shell.dataset.frameSizeKey !== sizeKey) {
-      shell.style.height = Math.ceil(input.viewport.height * input.scale) + "px";
+      shell.style.removeProperty("height");
       shell.dataset.frameSizeKey = sizeKey;
     }
     frame.width = input.viewport.width;
@@ -447,10 +545,45 @@ function fillSelect(select, options, selectedValue) {
   }
 }
 
-function gridTemplateColumns(value) {
-  const normalized = normalizeGridColumns(value);
-  if (normalized === "auto") return "repeat(auto-fit, minmax(min(100%, 420px), 1fr))";
-  return "repeat(" + normalized + ", minmax(320px, 1fr))";
+function defaultWidgetOptions(total) {
+  const columns = layoutColumnCount(total);
+  return {
+    w: Math.max(3, Math.floor(12 / columns)),
+    h: 7,
+    minW: 3,
+    minH: 4,
+    autoPosition: true,
+  };
+}
+
+function applyGridLayout(visibleItems) {
+  if (!state.grid) return;
+  const key = state.gridColumns + ":" + visibleItems.map((item) => itemKey(item)).join(",");
+  if (state.layoutKey === key) return;
+  state.layoutKey = key;
+  const columns = layoutColumnCount(visibleItems.length);
+  const width = Math.max(3, Math.floor(12 / columns));
+  state.grid.batchUpdate();
+  visibleItems.forEach((item, index) => {
+    const card = state.cards.get(itemKey(item));
+    if (!card) return;
+    state.grid.update(card, {
+      x: (index % columns) * width,
+      y: Math.floor(index / columns) * 7,
+      w: width,
+      h: 7,
+      minW: 3,
+      minH: 4,
+    });
+  });
+  state.grid.batchUpdate(false);
+}
+
+function layoutColumnCount(total) {
+  const normalized = normalizeGridColumns(state.gridColumns);
+  if (normalized !== "auto") return normalized;
+  const width = Math.max(320, window.innerWidth || 1440);
+  return Math.min(Math.max(1, total || 1), width >= 1500 ? 3 : width >= 980 ? 2 : 1);
 }
 
 function normalizeGridColumns(value) {
@@ -474,6 +607,33 @@ function reloadFrame(key) {
 
 function reloadAllFrames() {
   for (const key of state.cards.keys()) reloadFrame(key);
+}
+
+function showModal(title, body) {
+  const existing = document.querySelector(".modal-backdrop");
+  if (existing) existing.remove();
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
+  backdrop.innerHTML = [
+    '<section class="modal" role="dialog" aria-modal="true">',
+      '<div class="modal-header">',
+        '<div class="modal-title">' + escapeHtml(title) + '</div>',
+        '<button type="button" class="modal-close">Close</button>',
+      '</div>',
+      '<pre class="modal-body">' + escapeHtml(body || "") + '</pre>',
+    '</section>',
+  ].join("");
+  document.body.appendChild(backdrop);
+  const close = () => backdrop.remove();
+  backdrop.querySelector(".modal-close").addEventListener("click", close);
+  backdrop.addEventListener("click", (event) => {
+    if (event.target === backdrop) close();
+  });
+  document.addEventListener("keydown", function onKeydown(event) {
+    if (event.key !== "Escape") return;
+    document.removeEventListener("keydown", onKeydown);
+    close();
+  });
 }
 
 function updateAutoRefreshTimer() {
