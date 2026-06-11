@@ -72,7 +72,7 @@ export default {
   concurrency: 2,
   basePort: 47000,
   includeBaseline: true,
-  agent: "cursor",
+  agent: "codex",
 
   cursor: {
     bin: "agent",
