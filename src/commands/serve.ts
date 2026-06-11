@@ -35,7 +35,7 @@ export async function serveCommand(argv: ParsedArgv, log = new Logger()): Promis
     log.info(`State: ${session.stateDir}`);
     log.info(`Worktrees: ${session.worktreeRoot}`);
     log.info(`Logs: ${logDir}`);
-    log.info("Starting dev servers from existing generated worktrees. Cursor Agent will not run.");
+    log.info("Starting dev servers from existing generated worktrees. No agent generation will run.");
 
     if (!session.variants.some((variant) => variant.commitSha)) {
       throw new Error("No generated variants with commits were found in this session.");

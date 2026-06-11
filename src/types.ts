@@ -14,6 +14,8 @@ export type CheckStatus = "pending" | "passed" | "failed" | "skipped";
 
 export type AcceptStrategy = "cherry-pick" | "squash" | "apply";
 
+export type AgentKind = "cursor" | "codex";
+
 export type HarnessMode = "iframe";
 
 export interface Viewport {
@@ -31,6 +33,21 @@ export interface CursorConfig {
   args?: string[];
   model?: string;
   outputFormat?: string;
+  timeoutMs?: number;
+  env?: Record<string, string>;
+}
+
+export interface CodexConfig {
+  /** Executable to run when `command` is not provided. */
+  bin?: string;
+  /** Full shell command. Template values are shell-quoted. Supports {prompt}, {model}, {reasoningEffort}, {sandbox}, {approvalPolicy}, {variantId}, {variantName}, {sessionId}. */
+  command?: string;
+  /** Argument vector used with `bin`. Supports the same templates. */
+  args?: string[];
+  model?: string;
+  reasoningEffort?: string;
+  sandbox?: "read-only" | "workspace-write" | "danger-full-access" | string;
+  approvalPolicy?: "untrusted" | "on-request" | "never" | string;
   timeoutMs?: number;
   env?: Record<string, string>;
 }
@@ -82,6 +99,7 @@ export interface HarnessConfig {
 }
 
 export interface StylesIteratorConfig {
+  agent?: AgentKind;
   count?: number;
   concurrency?: number;
   basePort?: number;
@@ -89,6 +107,7 @@ export interface StylesIteratorConfig {
   requireClean?: boolean;
   worktreeRoot?: string;
   cursor?: CursorConfig;
+  codex?: CodexConfig;
   app?: AppConfig;
   checks?: ChecksConfig;
   prompt?: PromptConfig;
@@ -100,6 +119,7 @@ export interface StylesIteratorConfig {
 }
 
 export interface NormalizedConfig {
+  agent: AgentKind;
   count: number;
   concurrency: number;
   basePort: number;
@@ -107,6 +127,7 @@ export interface NormalizedConfig {
   requireClean: boolean;
   worktreeRoot?: string;
   cursor: Required<Pick<CursorConfig, "bin" | "model" | "outputFormat" | "timeoutMs">> & Omit<CursorConfig, "bin" | "model" | "outputFormat" | "timeoutMs">;
+  codex: Required<Pick<CodexConfig, "bin" | "model" | "reasoningEffort" | "sandbox" | "approvalPolicy" | "timeoutMs">> & Omit<CodexConfig, "bin" | "model" | "reasoningEffort" | "sandbox" | "approvalPolicy" | "timeoutMs">;
   app: Required<Pick<AppConfig, "devCommand" | "url" | "healthPath" | "readinessTimeoutMs">> & Omit<AppConfig, "devCommand" | "url" | "healthPath" | "readinessTimeoutMs">;
   checks: Required<Pick<ChecksConfig, "commands" | "allowFailure" | "timeoutMs">>;
   prompt: Required<Pick<PromptConfig, "base" | "variants">>;
@@ -150,7 +171,7 @@ export interface VariantRuntime {
   logPath?: string;
 }
 
-export type SessionProcessKind = "cursor" | "prepare" | "check" | "dev-server";
+export type SessionProcessKind = "cursor" | "codex" | "prepare" | "check" | "dev-server";
 
 export interface SessionProcess {
   id: string;

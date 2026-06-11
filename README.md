@@ -2,7 +2,7 @@
 
 Generate, run, and visually compare AI-produced UI variants in isolated Git worktrees.
 
-`styles-iterator` is for frontend developers and product teams using Cursor who want to explore several visual directions for a real app without mixing speculative AI changes into the main worktree.
+`styles-iterator` is for frontend developers and product teams using Cursor Agent or Codex CLI who want to explore several visual directions for a real app without mixing speculative AI changes into the main worktree.
 
 ```bash
 styles-iterator run --count 6 --concurrency 3 "Make the app feel more premium, modern, and conversion-focused"
@@ -18,7 +18,7 @@ Generate multiple AI-produced UI variants in isolated git worktrees, run them on
 Usage:
   styles-iterator init [--format ts|mjs] [--force]
   styles-iterator doctor [--config <path>]
-  styles-iterator run [prompt] [--count 6] [--concurrency 3] [--model "Composer 2.5"] [--no-open] [--no-serve]
+  styles-iterator run [prompt] [--agent cursor|codex] [--count 6] [--concurrency 3] [--model <model>] [--no-open] [--no-serve]
   styles-iterator serve [session-id] [--config <path>] [--no-open]
   styles-iterator list [--session <id>]
   styles-iterator diff <variant-id> [--session <id>]
@@ -41,7 +41,7 @@ Requirements:
 - Node.js 20.11 or newer
 - pnpm 10
 - Git
-- Cursor Agent CLI available as `agent`
+- Codex CLI available as `codex`, or Cursor Agent CLI available as `agent` when `agent: "cursor"`
 
 ## What It Does
 
@@ -49,7 +49,7 @@ The CLI will:
 
 1. require a clean base Git worktree by default, except for the loaded `styles-iterator.config.*`
 2. create one branch and Git worktree per variant under `.styles-iterator/worktrees/`
-3. run Cursor Agent CLI against each worktree using `Composer 2.5` by default
+3. run the configured agent against each worktree: Codex CLI with `gpt-5.4` low by default, or Cursor Agent when `agent: "cursor"`
 4. run configured checks such as lint and typecheck
 5. commit each successful variant on its own branch
 6. run each variant on its own local port
@@ -79,7 +79,7 @@ node dist/cli.js --help
 
 ## Install Cursor Agent CLI
 
-`styles-iterator` shells out to Cursor Agent CLI to generate variants. Cursor Agent is a separate tool from this package and is not installed by `pnpm install`.
+Cursor Agent is optional and only needed when `agent: "cursor"`. It is a separate tool from this package and is not installed by `pnpm install`.
 
 Install it with Cursor's official installer:
 
@@ -121,6 +121,42 @@ export CURSOR_API_KEY="your_api_key_here"
 
 The `cursor` shell command is different: it opens files and folders in the Cursor desktop app. `styles-iterator` needs Cursor Agent CLI, not the desktop launcher command.
 
+## Install Codex CLI
+
+Codex CLI is the default generator. Install it with OpenAI's official installer:
+
+```bash
+curl -fsSL https://chatgpt.com/codex/install.sh | sh
+```
+
+Then verify the CLI:
+
+```bash
+command -v codex
+codex --version
+```
+
+Authenticate once before running variants:
+
+```bash
+codex login
+codex doctor
+```
+
+The first interactive `codex` run also prompts you to sign in with a ChatGPT account or API key. For non-interactive `styles-iterator run` usage, complete login first or configure API-key auth in your Codex environment.
+
+Enable Codex in project config:
+
+```ts
+export default {
+  agent: "codex",
+  codex: {
+    model: "gpt-5.4",
+    reasoningEffort: "low",
+  },
+};
+```
+
 ## Initialize Config
 
 ```bash
@@ -145,11 +181,21 @@ export default {
   concurrency: 3,
   basePort: 47000,
   includeBaseline: true,
+  agent: "codex",
 
   cursor: {
     bin: "agent",
     model: "Composer 2.5",
     outputFormat: "stream-json",
+    timeoutMs: 10 * 60_000,
+  },
+
+  codex: {
+    bin: "codex",
+    model: "gpt-5.4",
+    reasoningEffort: "low",
+    sandbox: "workspace-write",
+    approvalPolicy: "never",
     timeoutMs: 10 * 60_000,
   },
 
@@ -174,7 +220,7 @@ export default {
 ```bash
 styles-iterator init [--format ts|mjs] [--force]
 styles-iterator doctor [--config <path>]
-styles-iterator run [prompt] [--count 6] [--concurrency 3] [--model "Composer 2.5"] [--no-open] [--no-serve]
+styles-iterator run [prompt] [--agent cursor|codex] [--count 6] [--concurrency 3] [--model <model>] [--no-open] [--no-serve]
 styles-iterator serve [session-id] [--config <path>] [--no-open]
 styles-iterator list [--session <id>]
 styles-iterator diff <variant-id> [--session <id>]
@@ -186,15 +232,15 @@ styles-iterator cleanup [session-id] [--delete-branches] [--purge]
 
 After `styles-iterator run`, the CLI creates a session under `.styles-iterator/sessions/{sessionId}` and one Git worktree per variant under `.styles-iterator/worktrees/{sessionId}`.
 
-While a variant is at `running Cursor`, Cursor Agent is generating changes inside that variant worktree. The terminal prints changed-file summaries as the worktree changes, and raw Cursor output is written to `.styles-iterator/sessions/{sessionId}/logs/{variantId}.cursor.log`.
+While a variant is at `running Cursor Agent` or `running Codex CLI`, the selected agent is generating changes inside that variant worktree. The terminal prints changed-file summaries as the worktree changes, and raw agent output is written to `.styles-iterator/sessions/{sessionId}/logs/{variantId}.cursor.log` or `.styles-iterator/sessions/{sessionId}/logs/{variantId}.codex.log`.
 
 When generation finishes, `styles-iterator` guards the changed files, runs configured checks, commits each successful variant on its generated branch, starts one dev server per ready variant plus the baseline, and opens the comparison harness.
 
-If generation succeeded but starting dev servers failed, fix `app.devCommand` in your config and run `styles-iterator serve --session <session-id>`. `serve` reuses the existing generated worktrees and commits, starts only the dev servers plus harness, and does not run Cursor again. It prints the harness URL immediately, then logs each dev server command, cwd, log file, PID, and final preview URL as servers become ready. Omitting `--session` resumes the latest session; `resume` is an alias for `serve`.
+If generation succeeded but starting dev servers failed, fix `app.devCommand` in your config and run `styles-iterator serve --session <session-id>`. `serve` reuses the existing generated worktrees and commits, starts only the dev servers plus harness, and does not run generation again. It prints the harness URL immediately, then logs each dev server command, cwd, log file, PID, and final preview URL as servers become ready. Omitting `--session` resumes the latest session; `resume` is an alias for `serve`.
 
 ## Cursor Agent CLI Configuration
 
-The default command is equivalent to:
+When `agent: "cursor"`, the default Cursor command is equivalent to:
 
 ```bash
 agent -p --trust --model "Composer 2.5" --output-format stream-json "<prompt>"
@@ -233,6 +279,55 @@ Supported template variables include:
 {prompt}
 {model}
 {outputFormat}
+{variantId}
+{variantName}
+{sessionId}
+{port}
+```
+
+## Codex CLI Configuration
+
+Enable Codex with:
+
+```ts
+export default {
+  agent: "codex",
+};
+```
+
+The default Codex command is equivalent to:
+
+```bash
+codex exec --model gpt-5.4 --config 'model_reasoning_effort="low"' --sandbox workspace-write --ask-for-approval never --color never "<prompt>"
+```
+
+`gpt-5.4` with low reasoning is the default Codex model/effort pair because it is fast and cheaper for iterative coding. Override either value in config or on the CLI:
+
+```bash
+styles-iterator run --agent codex --model gpt-5.4 --reasoning low
+```
+
+The default sandbox is `workspace-write`, so Codex can edit the generated worktree. The default approval policy is `never`, because `styles-iterator` runs Codex non-interactively and logs output per variant. If you want Codex to ask for approvals, run Codex directly or override `codex.args`/`codex.command` for your environment.
+
+If your installed Codex CLI uses a different command shape, configure it explicitly:
+
+```ts
+export default {
+  agent: "codex",
+  codex: {
+    command: "codex exec --model {model} --config 'model_reasoning_effort=\"{reasoningEffort}\"' --sandbox {sandbox} --ask-for-approval {approvalPolicy} --color never {prompt}",
+  },
+};
+```
+
+Values inserted into `codex.command` are shell-quoted automatically. Supported template variables include:
+
+```text
+{prompt}
+{model}
+{reasoningEffort}
+{sandbox}
+{approvalPolicy}
 {variantId}
 {variantName}
 {sessionId}
@@ -284,7 +379,7 @@ The harness starts at `http://127.0.0.1:8787` by default. It shows:
 - ready-only filtering
 - iframe previews
 - diff stat
-- Cursor summary
+- agent summary
 - accept button per committed variant with `cherry-pick`, `squash`, or `apply`
 
 Iframes are fast and simple, but some apps block framing with `X-Frame-Options` or CSP. In those cases, use the `Open` link in each card.
@@ -324,7 +419,7 @@ styles-iterator accept v03 --strategy apply
 
 ## Cleanup And Removal
 
-Every `styles-iterator run` first stops leftover Cursor Agent, check, prepare, and dev-server processes recorded by previous sessions. This protects repeated runs after crashes, terminal closes, or interrupted sessions without deleting generated worktrees or branches.
+Every `styles-iterator run` first stops leftover agent, check, prepare, and dev-server processes recorded by previous sessions. This protects repeated runs after crashes, terminal closes, or interrupted sessions without deleting generated worktrees or branches.
 
 Stop servers and remove worktrees:
 
@@ -364,7 +459,7 @@ npm publish --dry-run
 
 ## Safety Model
 
-`styles-iterator` intentionally isolates generated changes in Git worktrees, but Cursor still runs with access to the files inside each worktree and may execute commands depending on your Cursor Agent CLI permissions. Run this only in repositories and environments you trust.
+`styles-iterator` intentionally isolates generated changes in Git worktrees, but the selected agent still runs with access to the files inside each worktree and may execute commands depending on your agent CLI permissions. Run this only in repositories and environments you trust.
 
 The default guard rails fail variants that change:
 

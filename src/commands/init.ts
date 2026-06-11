@@ -6,6 +6,7 @@ import { Logger } from "../utils/logger.js";
 import { pathExists } from "../utils/fs.js";
 
 const tsConfig = `type StylesIteratorConfig = {
+  agent?: "cursor" | "codex";
   count?: number;
   concurrency?: number;
   basePort?: number;
@@ -18,6 +19,17 @@ const tsConfig = `type StylesIteratorConfig = {
     args?: string[];
     model?: string;
     outputFormat?: string;
+    timeoutMs?: number;
+    env?: Record<string, string>;
+  };
+  codex?: {
+    bin?: string;
+    command?: string;
+    args?: string[];
+    model?: string;
+    reasoningEffort?: string;
+    sandbox?: "read-only" | "workspace-write" | "danger-full-access" | string;
+    approvalPolicy?: "untrusted" | "on-request" | "never" | string;
     timeoutMs?: number;
     env?: Record<string, string>;
   };
@@ -67,6 +79,7 @@ export default {
   concurrency: 3,
   basePort: 47000,
   includeBaseline: true,
+  agent: "codex",
 
   cursor: {
     bin: "agent",
@@ -74,6 +87,17 @@ export default {
     outputFormat: "stream-json",
     timeoutMs: 10 * 60_000,
     // command: "agent -p --trust --model {model} --output-format {outputFormat} {prompt}",
+  },
+
+  codex: {
+    bin: "codex",
+    model: "gpt-5.4",
+    reasoningEffort: "low",
+    sandbox: "workspace-write",
+    approvalPolicy: "never",
+    timeoutMs: 10 * 60_000,
+    // Use this instead if your Codex CLI shape differs:
+    // command: "codex exec --model {model} --config 'model_reasoning_effort=\\"{reasoningEffort}\\"' --sandbox {sandbox} --ask-for-approval {approvalPolicy} --color never {prompt}",
   },
 
   app: {
@@ -143,10 +167,19 @@ const mjsConfig = `export default {
   concurrency: 3,
   basePort: 47000,
   includeBaseline: true,
+  agent: "codex",
   cursor: {
     bin: "agent",
     model: "Composer 2.5",
     outputFormat: "stream-json",
+    timeoutMs: 10 * 60_000,
+  },
+  codex: {
+    bin: "codex",
+    model: "gpt-5.4",
+    reasoningEffort: "low",
+    sandbox: "workspace-write",
+    approvalPolicy: "never",
     timeoutMs: 10 * 60_000,
   },
   app: {

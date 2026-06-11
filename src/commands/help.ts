@@ -6,7 +6,7 @@ Generate multiple AI-produced UI variants in isolated git worktrees, run them on
 Usage:
   styles-iterator init [--format ts|mjs] [--force]
   styles-iterator doctor [--config <path>]
-  styles-iterator run [prompt] [--count 6] [--concurrency 3] [--model "Composer 2.5"] [--no-open] [--no-serve]
+  styles-iterator run [prompt] [--agent cursor|codex] [--count 6] [--concurrency 3] [--model <model>] [--no-open] [--no-serve]
   styles-iterator serve [session-id] [--config <path>] [--no-open]
   styles-iterator list [--session <id>]
   styles-iterator diff <variant-id> [--session <id>]
@@ -15,17 +15,19 @@ Usage:
 
 Common run flags:
   --count, -n          Number of variants
-  --concurrency, -j    Parallel Cursor agents / dev servers
+  --concurrency, -j    Parallel agents / dev servers
   --base-port          First app port. Variants use base-port + index
   --route, -r          Add route to compare. Repeatable
-  --model              Cursor model, default: Composer 2.5
+  --agent              Generator to run: cursor or codex
+  --model              Model for the selected agent
+  --reasoning          Codex reasoning effort, default: low
   --allow-dirty        Do not require a clean base worktree beyond config edits
   --no-baseline        Do not run the baseline app
   --no-open            Do not open the harness automatically
   --no-serve           Generate variants only; skip dev servers and harness
 
 Serve/resume:
-  serve starts dev servers and the harness for an existing session without running Cursor.
+  serve starts dev servers and the harness for an existing session without running generation again.
   resume is an alias for serve.
 `;
 }

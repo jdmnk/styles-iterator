@@ -7,6 +7,7 @@ import { assertPortsFree } from "../utils/port.js";
 import { runPool } from "../utils/pool.js";
 import { installTerminationHandlers } from "../utils/termination.js";
 import { nowIso } from "../utils/time.js";
+import { CodexCommandError, CodexRunner, formatCodexErrorForDebug, isInterruptedCodexError } from "../core/codex.js";
 import { CursorCommandError, CursorRunner, formatCursorErrorForDebug, isInterruptedCursorError } from "../core/cursor.js";
 import { evaluateGuards } from "../core/guards.js";
 import { acceptVariant } from "../core/accept.js";
@@ -18,7 +19,19 @@ import { startHarness, type HarnessServer } from "../core/harness.js";
 import { portsForSession, processTracker, startRuntimeServers, stopBaselineServerBeforeAccept, stopRuntimeServers } from "../core/runtime.js";
 import { createSession, saveSession } from "../core/session.js";
 import { loadRuntimeContext } from "../config.js";
-import type { NormalizedConfig, SessionManifest, Variant } from "../types.js";
+import type { NormalizedConfig, SessionManifest, SessionProcessKind, Variant } from "../types.js";
+
+interface VariantGenerator {
+  label: string;
+  processKind: SessionProcessKind;
+  runVariant(input: {
+    variant: Variant;
+    sessionId: string;
+    logDir: string;
+    onSpawn?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
+    onExit?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
+  }): Promise<void>;
+}
 
 export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<void> {
   const repoRoot = await findGitRoot(process.cwd());
@@ -48,13 +61,13 @@ export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<
     log.info(`State: ${session.stateDir}`);
     log.info(`Worktrees: ${session.worktreeRoot}`);
     log.info(`Logs: ${logDir}`);
-    log.info(`Generating ${session.variants.length} variants with concurrency ${context.config.concurrency}. Cursor Agent can be quiet for several minutes.`);
+    const generator = createVariantGenerator(context.config);
+    log.info(`Generating ${session.variants.length} variants with concurrency ${context.config.concurrency}. ${generator.label} can be quiet for several minutes.`);
 
-    const cursor = new CursorRunner(context.config);
     try {
       await runPool(session.variants, context.config.concurrency, async (variant) => {
         if (termination.requested) throw new Error(`Run interrupted by ${termination.signal ?? "signal"}.`);
-        await generateVariant({ session, variant, config: context.config, cursor, logDir, log: log.child(variant.id) });
+        await generateVariant({ session, variant, config: context.config, generator, logDir, log: log.child(variant.id) });
         if (termination.requested) throw new Error(`Run interrupted by ${termination.signal ?? "signal"}.`);
         return variant;
       });
@@ -110,11 +123,11 @@ async function generateVariant(input: {
   session: SessionManifest;
   variant: Variant;
   config: NormalizedConfig;
-  cursor: CursorRunner;
+  generator: VariantGenerator;
   logDir: string;
   log: Logger;
 }): Promise<void> {
-  const { session, variant, config, cursor, logDir, log } = input;
+  const { session, variant, config, generator, logDir, log } = input;
   try {
     variant.startedAt = nowIso();
     variant.status = "preparing";
@@ -136,16 +149,16 @@ async function generateVariant(input: {
 
     variant.status = "generating";
     await saveSession(session);
-    log.info("running Cursor");
+    log.info(`running ${generator.label}`);
     const progress = await startFileChangeProgress({ cwd: variant.worktreePath, log });
-    const cursorTracker = processTracker(session, "cursor", variant.id);
+    const generatorTracker = processTracker(session, generator.processKind, variant.id);
     try {
-      await cursor.runVariant({
+      await generator.runVariant({
         variant,
         sessionId: session.id,
         logDir,
-        onSpawn: cursorTracker.onSpawn,
-        onExit: cursorTracker.onExit,
+        onSpawn: generatorTracker.onSpawn,
+        onExit: generatorTracker.onExit,
       });
     } finally {
       await progress.stop();
@@ -156,7 +169,7 @@ async function generateVariant(input: {
     await fs.rm(summaryPath, { force: true }).catch(() => undefined);
 
     const changed = await hasChanges(variant.worktreePath);
-    if (!changed) throw new Error("Cursor completed but produced no file changes.");
+    if (!changed) throw new Error(`${generator.label} completed but produced no file changes.`);
 
     variant.status = "guarding";
     await saveSession(session);
@@ -195,11 +208,11 @@ async function generateVariant(input: {
     await saveSession(session);
     log.info(`ready ${variant.commitSha.slice(0, 8)}`);
   } catch (error) {
-    variant.status = isInterruptedCursorError(error) ? "skipped" : "failed";
+    variant.status = isInterruptedGeneratorError(error) ? "skipped" : "failed";
     variant.error = formatError(error);
     variant.completedAt = nowIso();
     await saveSession(session);
-    if (isInterruptedCursorError(error)) {
+    if (isInterruptedGeneratorError(error)) {
       log.warn("interrupted");
     } else {
       log.error(variant.error);
@@ -207,12 +220,37 @@ async function generateVariant(input: {
   }
 }
 
+function createVariantGenerator(config: NormalizedConfig): VariantGenerator {
+  if (config.agent === "codex") {
+    const codex = new CodexRunner(config);
+    return {
+      label: "Codex CLI",
+      processKind: "codex",
+      runVariant: (input) => codex.runVariant(input),
+    };
+  }
+
+  const cursor = new CursorRunner(config);
+  return {
+    label: "Cursor Agent",
+    processKind: "cursor",
+    runVariant: (input) => cursor.runVariant(input),
+  };
+}
+
 function formatError(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
   if (error instanceof CursorCommandError) {
     return process.env.STYLES_ITERATOR_DEBUG ? formatCursorErrorForDebug(error) : error.message;
   }
+  if (error instanceof CodexCommandError) {
+    return process.env.STYLES_ITERATOR_DEBUG ? formatCodexErrorForDebug(error) : error.message;
+  }
   return process.env.STYLES_ITERATOR_DEBUG ? error.stack || error.message : error.message;
+}
+
+function isInterruptedGeneratorError(error: unknown): boolean {
+  return isInterruptedCursorError(error) || isInterruptedCodexError(error);
 }
 
 async function startFileChangeProgress(input: {
@@ -280,8 +318,16 @@ function applyRunOverrides(config: NormalizedConfig, argv: ParsedArgv): void {
   if (concurrency !== undefined) config.concurrency = Math.max(1, Math.floor(concurrency));
   const basePort = getNumberFlag(argv.flags, ["base-port"]);
   if (basePort !== undefined) config.basePort = Math.floor(basePort);
+  const agent = getStringFlag(argv.flags, ["agent"]);
+  if (agent === "cursor" || agent === "codex") config.agent = agent;
+  else if (agent) throw new Error(`Unknown agent "${agent}". Expected "cursor" or "codex".`);
   const model = getStringFlag(argv.flags, ["model"]);
-  if (model) config.cursor.model = model;
+  if (model) {
+    if (config.agent === "codex") config.codex.model = model;
+    else config.cursor.model = model;
+  }
+  const reasoningEffort = getStringFlag(argv.flags, ["reasoning", "reasoning-effort"]);
+  if (reasoningEffort) config.codex.reasoningEffort = reasoningEffort;
   if (getBooleanFlag(argv.flags, ["no-open"], false)) config.harness.open = false;
   if (getBooleanFlag(argv.flags, ["no-baseline"], false)) config.includeBaseline = false;
   const routes = getRepeatedFlag(argv.flags, ["route", "r"]);

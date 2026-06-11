@@ -22,16 +22,76 @@ body { margin: 0; background: var(--bg); color: var(--text); }
   position: sticky;
   top: 0;
   z-index: 50;
-  display: grid;
-  gap: 10px;
-  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
   background: color-mix(in srgb, var(--bg) 94%, black);
   border-bottom: 1px solid var(--border);
 }
-.header-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-h1 { font-size: 14px; font-weight: 650; margin: 0; letter-spacing: 0; }
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+h1 { font-size: 13px; font-weight: 650; margin: 0; letter-spacing: 0; white-space: nowrap; }
+.session-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
 .meta { color: var(--muted); font-size: 12px; }
+.muted-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border-soft);
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex-wrap: wrap;
+  width: min(920px, 100%);
+  min-width: 0;
+}
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-height: 34px;
+}
+.toolbar-group + .toolbar-group {
+  margin-left: 10px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border-soft);
+}
+.section-label {
+  color: var(--quiet);
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
 label { display: inline-flex; align-items: center; gap: 6px; color: #d5d5d8; font-size: 12px; }
+.control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.control span,
+.toggle span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
 input[type="checkbox"] { margin: 0; }
 select, button, .actions a {
   border: 1px solid var(--border);
@@ -43,9 +103,15 @@ select, button, .actions a {
   font-size: 12px;
   line-height: 1.2;
 }
+#route-select { width: 72px; }
+#viewport-select { width: 168px; }
+#scale-select { width: 78px; }
+#grid-select { width: 116px; }
+#strategy-select { width: 112px; }
 button { cursor: pointer; }
 button:hover, .actions a:hover { background: var(--control-hover); }
 button:disabled { cursor: not-allowed; opacity: 0.5; }
+.button-row { display: inline-flex; align-items: center; gap: 6px; }
 .closed-tray {
   display: flex;
   align-items: center;
@@ -53,6 +119,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
   flex-wrap: wrap;
   color: var(--muted);
   font-size: 12px;
+  padding: 0 2px;
 }
 .closed-tray button { padding: 6px 8px; font-size: 12px; }
 .workspace {
@@ -149,6 +216,16 @@ iframe { display: block; border: 0; background: white; transform-origin: top lef
   margin: 0;
   padding: 12px;
   overflow: auto;
+}
+@media (max-width: 760px) {
+  .header { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .brand { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .muted-divider { display: none; }
+  .toolbar { gap: 8px 0; }
+  .toolbar-group { width: 100%; }
+  .toolbar-group + .toolbar-group { margin-left: 0; padding-left: 0; border-left: 0; }
+  .section-label { width: 48px; }
+  select { max-width: 100%; }
 }
 `;
 
@@ -272,22 +349,38 @@ function renderHeader(session) {
   const header = document.getElementById("harness-header");
   const items = collectItems(session);
   const closed = items.filter((item) => state.closedIds.has(itemKey(item)));
+  const visibleCount = items.length - closed.length;
   header.innerHTML = [
-    '<div class="header-row">',
-      '<h1>styles-iterator</h1>',
-      '<span class="meta">session ' + escapeHtml(session.manifest.id) + '</span>',
-      '<span class="meta">base ' + escapeHtml(session.manifest.baseBranch) + ' @ ' + escapeHtml(session.manifest.baseCommit.slice(0, 8)) + '</span>',
+    '<div class="toolbar">',
+      '<div class="toolbar-group">',
+        '<div class="section-label">View</div>',
+        '<label class="control"><span>Route</span><select id="route-select"></select></label>',
+        '<label class="control"><span>Viewport</span><select id="viewport-select"></select></label>',
+        '<label class="control"><span>Zoom</span><select id="scale-select"></select></label>',
+        '<label class="control"><span>Grid</span><select id="grid-select"></select></label>',
+      '</div>',
+      '<div class="toolbar-group">',
+        '<div class="section-label">Filter</div>',
+        '<label class="toggle"><input id="ready-only" type="checkbox" /><span>Ready only</span></label>',
+        '<label class="toggle"><input id="auto-refresh" type="checkbox" /><span>Auto reload</span></label>',
+      '</div>',
+      '<div class="toolbar-group">',
+        '<div class="section-label">Apply</div>',
+        '<label class="control"><span>Mode</span><select id="strategy-select"></select></label>',
+      '</div>',
+      '<div class="toolbar-group">',
+        '<div class="section-label">Actions</div>',
+        '<div class="button-row"><button id="reload-all">Reload all</button><button id="refresh">Refresh status</button></div>',
+      '</div>',
     '</div>',
-    '<div class="header-row">',
-      '<label>Route <select id="route-select"></select></label>',
-      '<label>Viewport <select id="viewport-select"></select></label>',
-      '<label>Zoom <select id="scale-select"></select></label>',
-      '<label>Grid <select id="grid-select"></select></label>',
-      '<label>Accept <select id="strategy-select"></select></label>',
-      '<label><input id="ready-only" type="checkbox" /> Ready only</label>',
-      '<label><input id="auto-refresh" type="checkbox" /> Auto reload</label>',
-      '<button id="reload-all">Reload all</button>',
-      '<button id="refresh">Refresh status</button>',
+    '<div class="muted-divider"></div>',
+    '<div class="brand">',
+      '<h1>styles-iterator</h1>',
+      '<div class="session-line">',
+        '<span class="meta">session ' + escapeHtml(session.manifest.id) + '</span>',
+        '<span class="meta">base ' + escapeHtml(session.manifest.baseBranch) + ' @ ' + escapeHtml(session.manifest.baseCommit.slice(0, 8)) + '</span>',
+        '<span class="meta">' + visibleCount + ' visible' + (closed.length ? ', ' + closed.length + ' hidden' : '') + '</span>',
+      '</div>',
     '</div>',
     closed.length ? '<div id="closed-tray" class="closed-tray"></div>' : '',
   ].join("");

@@ -16,6 +16,7 @@ export function normalizeConfig(input: StylesIteratorConfig = {}): NormalizedCon
   const variants = input.prompt?.variants?.length ? input.prompt.variants : defaultVariantNames;
 
   return {
+    agent: input.agent ?? "codex",
     count,
     concurrency: Math.max(1, Math.floor(input.concurrency ?? Math.min(3, count))),
     basePort: input.basePort ?? 47000,
@@ -30,6 +31,30 @@ export function normalizeConfig(input: StylesIteratorConfig = {}): NormalizedCon
       outputFormat: input.cursor?.outputFormat ?? "stream-json",
       timeoutMs: input.cursor?.timeoutMs ?? 10 * 60_000,
       env: input.cursor?.env,
+    },
+    codex: {
+      bin: input.codex?.bin ?? "codex",
+      command: input.codex?.command,
+      args: input.codex?.args ?? [
+        "exec",
+        "--model",
+        "{model}",
+        "--config",
+        "model_reasoning_effort=\"{reasoningEffort}\"",
+        "--sandbox",
+        "{sandbox}",
+        "--ask-for-approval",
+        "{approvalPolicy}",
+        "--color",
+        "never",
+        "{prompt}",
+      ],
+      model: input.codex?.model ?? "gpt-5.4",
+      reasoningEffort: input.codex?.reasoningEffort ?? "low",
+      sandbox: input.codex?.sandbox ?? "workspace-write",
+      approvalPolicy: input.codex?.approvalPolicy ?? "never",
+      timeoutMs: input.codex?.timeoutMs ?? 10 * 60_000,
+      env: input.codex?.env,
     },
     app: {
       prepareCommand: input.app?.prepareCommand,

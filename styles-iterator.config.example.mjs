@@ -3,10 +3,19 @@ export default {
   concurrency: 3,
   basePort: 47000,
   includeBaseline: true,
+  agent: "codex",
   cursor: {
     bin: "agent",
     model: "Composer 2.5",
     outputFormat: "stream-json",
+    timeoutMs: 10 * 60_000,
+  },
+  codex: {
+    bin: "codex",
+    model: "gpt-5.4",
+    reasoningEffort: "low",
+    sandbox: "workspace-write",
+    approvalPolicy: "never",
     timeoutMs: 10 * 60_000,
   },
   app: {

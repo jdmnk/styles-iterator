@@ -1,8 +1,10 @@
 export type {
   AcceptStrategy,
+  AgentKind,
   AppConfig,
   BaselineRuntime,
   ChecksConfig,
+  CodexConfig,
   CommandResult,
   CursorConfig,
   FilesConfig,
