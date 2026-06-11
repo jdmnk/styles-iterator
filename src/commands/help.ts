@@ -6,7 +6,7 @@ Generate multiple AI-produced UI variants in isolated git worktrees, run them on
 Usage:
   styles-iterator init [--format ts|mjs] [--force]
   styles-iterator doctor [--config <path>]
-  styles-iterator run [prompt] [--agent cursor|codex] [--count 6] [--concurrency 3] [--model <model>] [--no-open] [--no-serve]
+  styles-iterator run [prompt] [--agent cursor|codex] [--count 3] [--concurrency 3] [--model <model>] [--no-open] [--no-serve]
   styles-iterator serve [session-id] [--config <path>] [--no-open]
   styles-iterator list [--session <id>]
   styles-iterator diff <variant-id> [--session <id>]

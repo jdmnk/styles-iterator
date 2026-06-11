@@ -68,7 +68,7 @@ type StylesIteratorConfig = {
 };
 
 export default {
-  count: 6,
+  count: 3,
   concurrency: 3,
   basePort: 47000,
   includeBaseline: true,
@@ -96,7 +96,7 @@ export default {
 
   app: {
     prepareCommand: "pnpm install --frozen-lockfile",
-    devCommand: "pnpm dev -- --host 127.0.0.1 --port {port} --strictPort",
+    devCommand: "pnpm dev --port {port}",
     url: "http://127.0.0.1:{port}",
     healthPath: "/",
     readinessTimeoutMs: 90_000,

@@ -12,7 +12,7 @@ const defaultVariantNames = [
 ];
 
 export function normalizeConfig(input: StylesIteratorConfig = {}): NormalizedConfig {
-  const count = Math.max(1, Math.floor(input.count ?? 4));
+  const count = Math.max(1, Math.floor(input.count ?? 3));
   const variants = input.prompt?.variants?.length ? input.prompt.variants : defaultVariantNames;
 
   return {
@@ -58,7 +58,7 @@ export function normalizeConfig(input: StylesIteratorConfig = {}): NormalizedCon
     },
     app: {
       prepareCommand: input.app?.prepareCommand,
-      devCommand: input.app?.devCommand ?? "pnpm dev -- --host 127.0.0.1 --port {port} --strictPort",
+      devCommand: input.app?.devCommand ?? "pnpm dev --port {port}",
       url: input.app?.url ?? "http://127.0.0.1:{port}",
       healthPath: input.app?.healthPath ?? "/",
       readinessTimeoutMs: input.app?.readinessTimeoutMs ?? 90_000,

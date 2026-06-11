@@ -5,7 +5,7 @@ Generate, run, and visually compare AI-produced UI variants in isolated Git work
 `styles-iterator` is for frontend developers and product teams using Cursor Agent or Codex CLI who want to explore several visual directions for a real app without mixing speculative AI changes into the main worktree.
 
 ```bash
-styles-iterator run --count 6 --concurrency 3 "Make the app feel more premium, modern, and conversion-focused"
+styles-iterator run --count 3 --concurrency 3 "Make the app feel more premium, modern, and conversion-focused"
 ```
 
 Example CLI surface:
@@ -18,7 +18,7 @@ Generate multiple AI-produced UI variants in isolated git worktrees, run them on
 Usage:
   styles-iterator init [--format ts|mjs] [--force]
   styles-iterator doctor [--config <path>]
-  styles-iterator run [prompt] [--agent cursor|codex] [--count 6] [--concurrency 3] [--model <model>] [--no-open] [--no-serve]
+  styles-iterator run [prompt] [--agent cursor|codex] [--count 3] [--concurrency 3] [--model <model>] [--no-open] [--no-serve]
   styles-iterator serve [session-id] [--config <path>] [--no-open]
   styles-iterator list [--session <id>]
   styles-iterator diff <variant-id> [--session <id>]
@@ -178,7 +178,7 @@ styles-iterator init --format mjs
 
 ```ts
 export default {
-  count: 6,
+  count: 3,
   concurrency: 3,
   basePort: 47000,
   includeBaseline: true,
@@ -202,7 +202,7 @@ export default {
 
   app: {
     prepareCommand: "pnpm install --frozen-lockfile",
-    devCommand: "pnpm dev -- --host 127.0.0.1 --port {port} --strictPort",
+    devCommand: "pnpm dev --port {port}",
     url: "http://127.0.0.1:{port}",
     healthPath: "/",
   },
@@ -221,7 +221,7 @@ export default {
 ```bash
 styles-iterator init [--format ts|mjs] [--force]
 styles-iterator doctor [--config <path>]
-styles-iterator run [prompt] [--agent cursor|codex] [--count 6] [--concurrency 3] [--model <model>] [--no-open] [--no-serve]
+styles-iterator run [prompt] [--agent cursor|codex] [--count 3] [--concurrency 3] [--model <model>] [--no-open] [--no-serve]
 styles-iterator serve [session-id] [--config <path>] [--no-open]
 styles-iterator list [--session <id>]
 styles-iterator diff <variant-id> [--session <id>]
@@ -234,6 +234,7 @@ styles-iterator cleanup [session-id] [--delete-branches] [--purge]
 After `styles-iterator run`, the CLI creates a session under `.styles-iterator/sessions/{sessionId}` and one Git worktree per variant under `.styles-iterator/worktrees/{sessionId}`.
 
 While a variant is at `running Cursor Agent` or `running Codex CLI`, the selected agent is generating changes inside that variant worktree. The terminal prints changed-file summaries as the worktree changes, and raw agent output is written to `.styles-iterator/sessions/{sessionId}/logs/{variantId}.cursor.log` or `.styles-iterator/sessions/{sessionId}/logs/{variantId}.codex.log`.
+Concurrent process prefixes are color-coded in terminals that support ANSI color. Set `NO_COLOR=1` to disable color or `FORCE_COLOR=1` to force it.
 
 When generation finishes, `styles-iterator` guards the changed files, runs configured checks, commits each successful variant on its generated branch, starts one dev server per ready variant plus the baseline, and opens the comparison harness.
 
@@ -357,7 +358,7 @@ Configure your dev command with `{port}`:
 ```ts
 export default {
   app: {
-    devCommand: "pnpm dev -- --host 127.0.0.1 --port {port} --strictPort",
+    devCommand: "pnpm dev --port {port}",
     url: "http://127.0.0.1:{port}",
     healthPath: "/",
   },

@@ -68,7 +68,7 @@ type StylesIteratorConfig = {
 };
 
 export default {
-  count: 6,
+  count: 3,
   concurrency: 3,
   basePort: 47000,
   includeBaseline: true,
