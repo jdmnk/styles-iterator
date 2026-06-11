@@ -380,6 +380,7 @@ The harness starts at `http://127.0.0.1:8787` by default. It shows:
 - iframe previews
 - diff stat
 - agent summary
+- agent output logs with download links
 - accept button per committed variant with `cherry-pick`, `squash`, or `apply`
 
 Iframes are fast and simple, but some apps block framing with `X-Frame-Options` or CSP. In those cases, use the `Open` link in each card.
@@ -401,6 +402,19 @@ The harness UI also includes an Auto reload checkbox, so you can turn it on or o
 For harness UI development, run `npm run smoke:harness` after `npm run build`. It writes a standalone mocked harness HTML file and prints a `file://` URL, so the harness controls can be checked without starting variant dev servers.
 
 When accepting from the live harness, the baseline dev server is stopped before the selected variant is applied so the baseline preview cannot silently change underneath the comparison.
+
+## Example Vite/React App
+
+A small Vite and React fixture app lives in `examples/vite-react`. It is meant for local smoke testing and agent prompt iteration without bringing another repository into the loop.
+
+Run the deterministic smoke test:
+
+```bash
+npm run check
+npm run smoke:example
+```
+
+The smoke copies the example app to a temporary directory, initializes Git, runs `styles-iterator run --no-serve` with a fake Codex-compatible agent command, and verifies that a variant commit plus agent output log were produced. It does not install the example app dependencies or start Vite.
 
 ## Accepting A Variant
 
@@ -449,6 +463,8 @@ rm -rf .styles-iterator
 
 ```bash
 pnpm run check
+pnpm run smoke:harness
+pnpm run smoke:example
 ```
 
 Before publishing a package:

@@ -1,10 +1,12 @@
 import * as http from "node:http";
 import * as fs from "node:fs/promises";
+import * as path from "node:path";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import type { AcceptStrategy, NormalizedConfig, SessionManifest } from "../types.js";
 import { harnessClientJs, harnessCss, harnessHtml } from "../harness/assets.js";
 import { isPortFree } from "../utils/port.js";
+import { findVariant } from "./session.js";
 
 const require = createRequire(import.meta.url);
 const gridstackJsPath = require.resolve("gridstack/dist/gridstack-all.js");
@@ -73,6 +75,19 @@ async function handleRequest(
       },
     });
   }
+  if (request.method === "GET" && url.pathname === "/api/output") {
+    const variantId = url.searchParams.get("variantId") || "";
+    if (!variantId) return sendText(response, 400, "variantId is required");
+    const manifest = input.getManifest();
+    const variant = findVariant(manifest, variantId);
+    const log = await findVariantOutputLog(manifest, variant.id);
+    if (!log) return sendText(response, 404, `No agent output log found for ${variant.id}`);
+    const value = await fs.readFile(log.path, "utf8");
+    const headers = url.searchParams.get("download") === "1"
+      ? { "content-disposition": `attachment; filename="${variant.id}.${log.agent}.log"` }
+      : undefined;
+    return send(response, 200, "text/plain; charset=utf-8", value, headers);
+  }
   if (request.method === "POST" && url.pathname === "/api/accept") {
     const body = await readBody(request);
     const parsed = parseJsonBody(body);
@@ -110,12 +125,27 @@ function sendText(response: any, status: number, value: string): void {
   send(response, status, "text/plain; charset=utf-8", value);
 }
 
-function send(response: any, status: number, contentType: string, value: string): void {
+function send(response: any, status: number, contentType: string, value: string, headers: Record<string, string> = {}): void {
   response.writeHead(status, {
     "content-type": contentType,
     "cache-control": "no-store",
+    ...headers,
   });
   response.end(value);
+}
+
+async function findVariantOutputLog(manifest: SessionManifest, variantId: string): Promise<{ path: string; agent: "codex" | "cursor" } | undefined> {
+  const candidates = [
+    { path: path.join(manifest.stateDir, "logs", `${variantId}.codex.log`), agent: "codex" as const },
+    { path: path.join(manifest.stateDir, "logs", `${variantId}.cursor.log`), agent: "cursor" as const },
+  ];
+  const existing = await Promise.all(candidates.map(async (candidate) => {
+    const stat = await fs.stat(candidate.path).catch(() => undefined);
+    return stat ? { ...candidate, mtimeMs: stat.mtimeMs } : undefined;
+  }));
+  return existing
+    .filter((candidate): candidate is { path: string; agent: "codex" | "cursor"; mtimeMs: number } => Boolean(candidate))
+    .sort((a, b) => b.mtimeMs - a.mtimeMs)[0];
 }
 
 async function findHarnessPort(start: number, host: string): Promise<number> {

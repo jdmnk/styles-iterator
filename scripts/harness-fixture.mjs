@@ -84,9 +84,17 @@ const html = `<!doctype html>
   <script>
     const mockSession = ${JSON.stringify(mockSession)};
     window.fetch = async (url, options = {}) => {
-      const pathname = typeof url === "string" ? new URL(url, "http://fixture.local").pathname : new URL(url.url, "http://fixture.local").pathname;
+      const parsedUrl = typeof url === "string" ? new URL(url, "http://fixture.local") : new URL(url.url, "http://fixture.local");
+      const pathname = parsedUrl.pathname;
       if (pathname === "/api/session") {
         return new Response(JSON.stringify(mockSession), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      if (pathname === "/api/output") {
+        const variantId = parsedUrl.searchParams.get("variantId") || "unknown";
+        return new Response("# fixture agent output\\nvariant=" + variantId + "\\nchanged app/page.tsx\\n", {
+          status: 200,
+          headers: { "content-type": "text/plain" },
+        });
       }
       if (pathname === "/api/accept" && options.method === "POST") {
         return new Response("Accepted fixture variant.", { status: 200, headers: { "content-type": "text/plain" } });

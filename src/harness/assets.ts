@@ -93,7 +93,7 @@ label { display: inline-flex; align-items: center; gap: 6px; color: #d5d5d8; fon
   gap: 7px;
 }
 input[type="checkbox"] { margin: 0; }
-select, button, .actions a {
+select, button, .actions a, .modal-actions a {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--control);
@@ -109,7 +109,7 @@ select, button, .actions a {
 #grid-select { width: 116px; }
 #strategy-select { width: 112px; }
 button { cursor: pointer; }
-button:hover, .actions a:hover { background: var(--control-hover); }
+button:hover, .actions a:hover, .modal-actions a:hover { background: var(--control-hover); }
 button:disabled { cursor: not-allowed; opacity: 0.5; }
 .button-row { display: inline-flex; align-items: center; gap: 6px; }
 .closed-tray {
@@ -212,6 +212,8 @@ iframe { display: block; border: 0; background: white; transform-origin: top lef
   background: var(--panel-2);
 }
 .modal-title { font-size: 13px; font-weight: 650; }
+.modal-actions { display: inline-flex; align-items: center; gap: 6px; }
+.modal-actions a { text-decoration: none; }
 .modal-body {
   margin: 0;
   padding: 12px;
@@ -538,6 +540,7 @@ function updateCard(card, item, viewport, scale) {
         '<span class="status ' + statusClass + '">' + escapeHtml(statusText) + '</span>',
         item.diffStat ? '<button type="button" class="meta-action diff-window">Diff</button>' : '',
         item.summary ? '<button type="button" class="meta-action summary-window">Summary</button>' : '',
+        item.kind === "variant" ? '<button type="button" class="meta-action output-window">Output</button>' : '',
         item.error ? '<button type="button" class="meta-action error-window">Error</button>' : '',
         '<a href="' + escapeAttr(url) + '" target="_blank" rel="noreferrer">Open</a>',
         ready ? '<button type="button" class="reload-window">Reload</button>' : '',
@@ -551,6 +554,8 @@ function updateCard(card, item, viewport, scale) {
     if (diff) diff.addEventListener("click", () => showModal("Diff stat · " + (item.name || item.id), item.diffStat));
     const summary = header.querySelector(".summary-window");
     if (summary) summary.addEventListener("click", () => showModal("Summary · " + (item.name || item.id), item.summary));
+    const output = header.querySelector(".output-window");
+    if (output) output.addEventListener("click", () => showOutput(item).catch((error) => showModal("Output · " + (item.name || item.id), error.message || error)));
     const error = header.querySelector(".error-window");
     if (error) error.addEventListener("click", () => showModal("Error · " + (item.name || item.id), item.error));
     const reload = header.querySelector(".reload-window");
@@ -702,7 +707,20 @@ function reloadAllFrames() {
   for (const key of state.cards.keys()) reloadFrame(key);
 }
 
-function showModal(title, body) {
+async function showOutput(item) {
+  const url = "/api/output?variantId=" + encodeURIComponent(item.id);
+  const response = await fetch(url);
+  const text = await response.text();
+  if (!response.ok) throw new Error(text || "Failed to load output.");
+  const downloadUrl = url + "&download=1";
+  showModal(
+    "Output · " + (item.name || item.id),
+    text,
+    '<a href="' + escapeAttr(downloadUrl) + '" download>Download</a>',
+  );
+}
+
+function showModal(title, body, actionsHtml = "") {
   const existing = document.querySelector(".modal-backdrop");
   if (existing) existing.remove();
   const backdrop = document.createElement("div");
@@ -711,7 +729,10 @@ function showModal(title, body) {
     '<section class="modal" role="dialog" aria-modal="true">',
       '<div class="modal-header">',
         '<div class="modal-title">' + escapeHtml(title) + '</div>',
-        '<button type="button" class="modal-close">Close</button>',
+        '<div class="modal-actions">',
+          actionsHtml,
+          '<button type="button" class="modal-close">Close</button>',
+        '</div>',
       '</div>',
       '<pre class="modal-body">' + escapeHtml(body || "") + '</pre>',
     '</section>',

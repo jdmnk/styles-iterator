@@ -34,6 +34,7 @@
   "files": [
     "dist",
     "scripts",
+    "examples",
     "README.md",
     "CHANGELOG.md",
     "styles-iterator.config.example.ts",
@@ -43,7 +44,9 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check": "npm run typecheck && npm run build",
+    "test": "npm run check && npm run smoke:harness && npm run smoke:example",
     "smoke:harness": "node scripts/harness-fixture.mjs",
+    "smoke:example": "node scripts/smoke-example-vite-react.mjs",
     "dev": "node --enable-source-maps dist/cli.js",
     "prepack": "npm run build"
   },
