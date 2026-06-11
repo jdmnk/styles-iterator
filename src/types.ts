@@ -222,6 +222,7 @@ export interface SessionManifest {
   id: string;
   repoRoot: string;
   repoName: string;
+  projectRelativePath?: string;
   baseCommit: string;
   baseBranch: string;
   createdAt: string;
@@ -237,6 +238,8 @@ export interface SessionManifest {
 
 export interface RuntimeContext {
   repoRoot: string;
+  projectRoot: string;
+  projectRelativePath?: string;
   config: NormalizedConfig;
   configPath?: string;
 }

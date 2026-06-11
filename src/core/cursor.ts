@@ -26,6 +26,7 @@ export class CursorRunner {
     variant: Variant;
     sessionId: string;
     logDir: string;
+    cwd?: string;
     onSpawn?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
     onExit?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
   }): Promise<void> {
@@ -39,13 +40,14 @@ export class CursorRunner {
       port: input.variant.port,
     };
     const logPath = path.join(input.logDir, `${input.variant.id}.cursor.log`);
+    const cwd = input.cwd ?? input.variant.worktreePath;
 
     if (this.config.cursor.command) {
       const command = renderTemplate(this.config.cursor.command, Object.fromEntries(Object.entries(vars).map(([key, value]) => [key, renderShellValue(value)])));
       const result = await runCursorWithRetry(async () => {
         await waitForCursorLaunchSlot();
         return await runShellCommand(command, {
-          cwd: input.variant.worktreePath,
+          cwd,
           env: this.config.cursor.env,
           timeoutMs: this.config.cursor.timeoutMs,
           logPath,
@@ -61,7 +63,7 @@ export class CursorRunner {
     const result = await runCursorWithRetry(async () => {
       await waitForCursorLaunchSlot();
       return await runCommandVector(this.config.cursor.bin, args, {
-        cwd: input.variant.worktreePath,
+        cwd,
         env: this.config.cursor.env,
         timeoutMs: this.config.cursor.timeoutMs,
         logPath,

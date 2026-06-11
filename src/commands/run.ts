@@ -28,6 +28,7 @@ interface VariantGenerator {
     variant: Variant;
     sessionId: string;
     logDir: string;
+    cwd?: string;
     onSpawn?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
     onExit?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
   }): Promise<void>;
@@ -36,7 +37,7 @@ interface VariantGenerator {
 export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<void> {
   const repoRoot = await findGitRoot(process.cwd());
   const configPath = getStringFlag(argv.flags, ["config", "c"]);
-  const context = await loadRuntimeContext(repoRoot, configPath);
+  const context = await loadRuntimeContext(repoRoot, configPath, process.cwd());
   applyRunOverrides(context.config, argv);
 
   await ensureLocalGitExclude(repoRoot);
@@ -49,7 +50,14 @@ export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<
   }
 
   const promptOverride = argv.positionals.join(" ").trim() || getStringFlag(argv.flags, ["prompt", "p"]);
-  const session = await createSession({ repoRoot, config: context.config, configPath: context.configPath, promptOverride });
+  const session = await createSession({
+    repoRoot,
+    projectRoot: context.projectRoot,
+    projectRelativePath: context.projectRelativePath,
+    config: context.config,
+    configPath: context.configPath,
+    promptOverride,
+  });
   const logDir = path.join(session.stateDir, "logs");
   const termination = installTerminationHandlers(log);
   const shouldServe = !getBooleanFlag(argv.flags, ["no-serve"], false);
@@ -128,6 +136,7 @@ async function generateVariant(input: {
   log: Logger;
 }): Promise<void> {
   const { session, variant, config, generator, logDir, log } = input;
+  const projectCwd = variantProjectPath(session, variant);
   try {
     variant.startedAt = nowIso();
     variant.status = "preparing";
@@ -137,7 +146,7 @@ async function generateVariant(input: {
 
     const prepareTracker = processTracker(session, "prepare", variant.id);
     await runPrepareCommand({
-      cwd: variant.worktreePath,
+      cwd: projectCwd,
       config,
       variantId: variant.id,
       sessionId: session.id,
@@ -157,6 +166,7 @@ async function generateVariant(input: {
         variant,
         sessionId: session.id,
         logDir,
+        cwd: projectCwd,
         onSpawn: generatorTracker.onSpawn,
         onExit: generatorTracker.onExit,
       });
@@ -164,7 +174,7 @@ async function generateVariant(input: {
       await progress.stop();
     }
 
-    const summaryPath = path.join(variant.worktreePath, ".styles-iterator-summary.md");
+    const summaryPath = path.join(projectCwd, ".styles-iterator-summary.md");
     variant.summary = await fs.readFile(summaryPath, "utf8").catch(() => undefined);
     await fs.rm(summaryPath, { force: true }).catch(() => undefined);
 
@@ -183,7 +193,7 @@ async function generateVariant(input: {
     await saveSession(session);
     const checkTracker = processTracker(session, "check", variant.id);
     variant.checks = await runChecks({
-      cwd: variant.worktreePath,
+      cwd: projectCwd,
       variantId: variant.id,
       sessionId: session.id,
       port: variant.port,
@@ -236,6 +246,10 @@ function createVariantGenerator(config: NormalizedConfig): VariantGenerator {
     processKind: "cursor",
     runVariant: (input) => cursor.runVariant(input),
   };
+}
+
+function variantProjectPath(session: SessionManifest, variant: Variant): string {
+  return session.projectRelativePath ? path.join(variant.worktreePath, session.projectRelativePath) : variant.worktreePath;
 }
 
 function formatError(error: unknown): string {

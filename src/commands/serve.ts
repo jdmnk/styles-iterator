@@ -15,7 +15,7 @@ import type { NormalizedConfig } from "../types.js";
 
 export async function serveCommand(argv: ParsedArgv, log = new Logger()): Promise<void> {
   const repoRoot = await findGitRoot(process.cwd());
-  const context = await loadRuntimeContext(repoRoot, getStringFlag(argv.flags, ["config", "c"]));
+  const context = await loadRuntimeContext(repoRoot, getStringFlag(argv.flags, ["config", "c"]), process.cwd());
   applyServeOverrides(context.config, argv);
 
   const cleaned = await cleanupRepositoryProcesses(repoRoot);

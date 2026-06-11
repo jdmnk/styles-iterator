@@ -90,19 +90,19 @@ export default {
     approvalPolicy: "never",
     timeoutMs: 10 * 60_000,
     // Use this instead if your Codex CLI shape differs:
-    // command: "codex exec --model {model} --config 'model_reasoning_effort=\"{reasoningEffort}\"' --sandbox {sandbox} --ask-for-approval {approvalPolicy} --color never {prompt}",
+    // command: "codex exec --model {model} --config 'model_reasoning_effort=\"{reasoningEffort}\"' --config 'approval_policy=\"{approvalPolicy}\"' --sandbox {sandbox} --color never {prompt}",
   },
 
   app: {
-    prepareCommand: "npm install --frozen-lockfile",
-    devCommand: "npm dev --port {port}",
+    prepareCommand: "npm install --prefix vite-react --package-lock=false",
+    devCommand: "npm --prefix vite-react run dev -- --host 127.0.0.1 --port {port}",
     url: "http://127.0.0.1:{port}",
     healthPath: "/",
     readinessTimeoutMs: 90_000,
   },
 
   checks: {
-    commands: ["pnpm lint", "pnpm typecheck"],
+    commands: [],
     allowFailure: true,
   },
 
@@ -133,11 +133,8 @@ Keep changes small enough to review.
 
   files: {
     include: [
-      "src/**/*",
-      "app/**/*",
-      "components/**/*",
-      "styles/**/*",
-      "pages/**/*",
+      "vite-react/src/**/*",
+      "vite-react/index.html",
     ],
     exclude: ["**/node_modules/**", "**/.next/**", "**/dist/**", "**/build/**"],
   },

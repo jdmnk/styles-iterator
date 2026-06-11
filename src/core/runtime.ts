@@ -68,7 +68,7 @@ export async function startRuntimeServers(input: {
         config,
         sessionId: session.id,
         variantId: variant.id,
-        cwd: variant.worktreePath,
+        cwd: variantProjectPath(session, variant.worktreePath),
         port: variant.port,
         logDir,
       });
@@ -154,6 +154,10 @@ export function processTracker(session: SessionManifest, kind: SessionProcessKin
       await removeActiveProcess(session, process.pid);
     },
   };
+}
+
+function variantProjectPath(session: SessionManifest, worktreePath: string): string {
+  return session.projectRelativePath ? path.join(worktreePath, session.projectRelativePath) : worktreePath;
 }
 
 function createDevServerTarget(input: {

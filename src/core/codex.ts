@@ -25,6 +25,7 @@ export class CodexRunner {
     variant: Variant;
     sessionId: string;
     logDir: string;
+    cwd?: string;
     onSpawn?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
     onExit?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
   }): Promise<void> {
@@ -40,11 +41,12 @@ export class CodexRunner {
       port: input.variant.port,
     };
     const logPath = path.join(input.logDir, `${input.variant.id}.codex.log`);
+    const cwd = input.cwd ?? input.variant.worktreePath;
 
     if (this.config.codex.command) {
       const command = renderTemplate(this.config.codex.command, Object.fromEntries(Object.entries(vars).map(([key, value]) => [key, renderShellValue(value)])));
       const result = await runShellCommand(command, {
-        cwd: input.variant.worktreePath,
+        cwd,
         env: this.config.codex.env,
         timeoutMs: this.config.codex.timeoutMs,
         logPath,
@@ -57,7 +59,7 @@ export class CodexRunner {
 
     const args = renderTemplateList(this.config.codex.args ?? [], vars);
     const result = await runCommandVector(this.config.codex.bin, args, {
-      cwd: input.variant.worktreePath,
+      cwd,
       env: this.config.codex.env,
       timeoutMs: this.config.codex.timeoutMs,
       logPath,

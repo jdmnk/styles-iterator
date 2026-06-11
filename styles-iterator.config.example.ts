@@ -91,7 +91,7 @@ export default {
     approvalPolicy: "never",
     timeoutMs: 10 * 60_000,
     // Use this instead if your Codex CLI shape differs:
-    // command: "codex exec --model {model} --config 'model_reasoning_effort=\"{reasoningEffort}\"' --sandbox {sandbox} --ask-for-approval {approvalPolicy} --color never {prompt}",
+    // command: "codex exec --model {model} --config 'model_reasoning_effort=\"{reasoningEffort}\"' --config 'approval_policy=\"{approvalPolicy}\"' --sandbox {sandbox} --color never {prompt}",
   },
 
   app: {

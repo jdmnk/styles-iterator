@@ -24,10 +24,13 @@ const saveQueues = new Map<string, Promise<void>>();
 
 export async function createSession(input: {
   repoRoot: string;
+  projectRoot?: string;
+  projectRelativePath?: string;
   config: NormalizedConfig;
   configPath?: string;
   promptOverride?: string;
 }): Promise<SessionManifest> {
+  const projectRoot = input.projectRoot ?? input.repoRoot;
   const repoName = await getRepoName(input.repoRoot);
   const id = `${shortTimestamp()}-${randomUUID().slice(0, 8)}`;
   const stateDir = path.join(getSessionsRoot(input.repoRoot), id);
@@ -49,6 +52,7 @@ export async function createSession(input: {
     id,
     repoRoot: input.repoRoot,
     repoName,
+    projectRelativePath: input.projectRelativePath,
     baseCommit,
     baseBranch,
     createdAt: nowIso(),
@@ -60,7 +64,7 @@ export async function createSession(input: {
       ? {
           id: "baseline",
           name: "Baseline",
-          rootPath: input.repoRoot,
+          rootPath: projectRoot,
           port: input.config.basePort + input.config.count,
           url: renderTemplate(input.config.app.url, {
             port: input.config.basePort + input.config.count,

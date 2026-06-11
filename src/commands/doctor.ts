@@ -7,12 +7,13 @@ import { Logger } from "../utils/logger.js";
 
 export async function doctorCommand(argv: ParsedArgv, log = new Logger()): Promise<void> {
   const repoRoot = await findGitRoot(process.cwd());
-  const context = await loadRuntimeContext(repoRoot, getStringFlag(argv.flags, ["config", "c"]));
+  const context = await loadRuntimeContext(repoRoot, getStringFlag(argv.flags, ["config", "c"]), process.cwd());
 
   log.info(`repo: ${repoRoot}`);
   log.info(`branch: ${await getCurrentBranch(repoRoot)}`);
   log.info(`head: ${(await getHeadCommit(repoRoot)).slice(0, 12)}`);
   log.info(`config: ${context.configPath ?? "defaults"}`);
+  if (context.projectRelativePath) log.info(`project: ${context.projectRelativePath}`);
   log.info(`agent: ${context.config.agent}`);
   if (context.config.agent === "codex") {
     log.info(`codex model: ${context.config.codex.model}`);

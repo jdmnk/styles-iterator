@@ -166,6 +166,7 @@ styles-iterator init
 This writes `styles-iterator.config.ts`.
 The generated TypeScript config includes a local config type, so editor type-checking works even when `styles-iterator` is installed globally or linked from source instead of added to the target repo's dependencies.
 You can edit this config without committing it before every run. The clean-worktree check ignores the loaded config file, while other uncommitted app changes still block `run` and `accept` unless you pass `--allow-dirty`.
+Commands search for config from the current directory upward to the Git root. If a config lives in a subdirectory, agent, prepare, check, and dev-server commands run from that config directory inside each generated worktree.
 
 For plain Node environments that cannot import TypeScript config files directly, use:
 
@@ -298,7 +299,7 @@ export default {
 The default Codex command is equivalent to:
 
 ```bash
-codex exec --model gpt-5.4 --config 'model_reasoning_effort="low"' --sandbox workspace-write --ask-for-approval never --color never "<prompt>"
+codex exec --model gpt-5.4 --config 'model_reasoning_effort="low"' --config 'approval_policy="never"' --sandbox workspace-write --color never "<prompt>"
 ```
 
 `gpt-5.4` with low reasoning is the default Codex model/effort pair because it is fast and cheaper for iterative coding. Override either value in config or on the CLI:
@@ -315,7 +316,7 @@ If your installed Codex CLI uses a different command shape, configure it explici
 export default {
   agent: "codex",
   codex: {
-    command: "codex exec --model {model} --config 'model_reasoning_effort=\"{reasoningEffort}\"' --sandbox {sandbox} --ask-for-approval {approvalPolicy} --color never {prompt}",
+    command: "codex exec --model {model} --config 'model_reasoning_effort=\"{reasoningEffort}\"' --config 'approval_policy=\"{approvalPolicy}\"' --sandbox {sandbox} --color never {prompt}",
   },
 };
 ```

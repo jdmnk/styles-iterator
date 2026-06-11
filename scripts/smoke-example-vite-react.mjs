@@ -9,22 +9,25 @@ const execFileAsync = promisify(execFile);
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fixtureRoot = path.join(repoRoot, "examples", "vite-react");
 const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "styles-iterator-vite-react-"));
-const appRoot = path.join(tempRoot, "app");
+const examplesRoot = path.join(tempRoot, "examples");
+const appRoot = path.join(examplesRoot, "vite-react");
 const fakeAgentPath = path.join(tempRoot, "fake-agent.mjs");
 
 try {
+  await fs.mkdir(examplesRoot, { recursive: true });
   await fs.cp(fixtureRoot, appRoot, { recursive: true });
   await fs.writeFile(fakeAgentPath, fakeAgentSource(), "utf8");
-  await run("git", ["init"], appRoot);
-  await run("git", ["config", "user.email", "styles-iterator@example.local"], appRoot);
-  await run("git", ["config", "user.name", "styles-iterator smoke"], appRoot);
-  await run("git", ["add", "."], appRoot);
-  await run("git", ["commit", "-m", "initial fixture"], appRoot);
+  await run("git", ["init"], tempRoot);
+  await run("git", ["config", "user.email", "styles-iterator@example.local"], tempRoot);
+  await run("git", ["config", "user.name", "styles-iterator smoke"], tempRoot);
+  await run("git", ["add", "."], tempRoot);
+  await run("git", ["commit", "-m", "initial fixture"], tempRoot);
 
-  await fs.writeFile(path.join(appRoot, "styles-iterator.config.mjs"), configSource(fakeAgentPath), "utf8");
-  await run("node", [path.join(repoRoot, "dist", "cli.js"), "run", "--config", "styles-iterator.config.mjs", "--count", "1", "--concurrency", "1", "--no-serve"], appRoot);
+  await fs.writeFile(path.join(examplesRoot, "styles-iterator.config.mjs"), configSource(fakeAgentPath), "utf8");
+  await run("node", [path.join(repoRoot, "dist", "cli.js"), "run", "--count", "1", "--concurrency", "1", "--no-serve"], appRoot);
 
-  const manifest = await readLatestManifest(appRoot);
+  const manifest = await readLatestManifest(tempRoot);
+  if (manifest.projectRelativePath !== "examples") throw new Error(`Expected projectRelativePath examples, got ${manifest.projectRelativePath}.`);
   const variant = manifest.variants[0];
   if (!variant?.commitSha) throw new Error("Expected generated variant to have a commit.");
   if (variant.status !== "ready") throw new Error(`Expected variant status ready, got ${variant.status}.`);
@@ -69,13 +72,13 @@ function configSource(agentPath) {
     timeoutMs: 60_000,
   },
   app: {
-    devCommand: "npm run dev -- --host 127.0.0.1 --port {port}",
+    devCommand: "npm --prefix vite-react run dev -- --host 127.0.0.1 --port {port}",
   },
   checks: {
     commands: [],
   },
   files: {
-    include: ["src/**/*"],
+    include: ["vite-react/src/**/*"],
     exclude: ["**/node_modules/**", "**/dist/**"],
   },
   prompt: {
@@ -90,12 +93,12 @@ function fakeAgentSource() {
   return `import * as fs from "node:fs/promises";
 
 const prompt = process.argv.slice(2).join(" ");
-await fs.appendFile("src/styles.css", "\\n/* smoke fixture polish */\\n.hero { border-top: 4px solid #171717; }\\n", "utf8");
+await fs.appendFile("vite-react/src/styles.css", "\\n/* smoke fixture polish */\\n.hero { border-top: 4px solid #171717; }\\n", "utf8");
 await fs.writeFile(".styles-iterator-summary.md", [
   "# Smoke fixture polish",
   "",
   "- Design direction: deterministic fixture change",
-  "- Files changed: src/styles.css",
+  "- Files changed: vite-react/src/styles.css",
   "- Tradeoffs: fake agent keeps smoke test fast",
   "",
 ].join("\\n"), "utf8");

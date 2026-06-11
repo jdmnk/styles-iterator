@@ -20,32 +20,59 @@ const configNames = [
   "style-iterator.config.json",
 ];
 
-export async function findConfigPath(repoRoot: string, explicitPath?: string): Promise<string | undefined> {
+export async function findConfigPath(repoRoot: string, explicitPath?: string, searchStart = repoRoot): Promise<string | undefined> {
   if (explicitPath) {
-    const absolute = path.isAbsolute(explicitPath) ? explicitPath : path.resolve(repoRoot, explicitPath);
+    const absolute = path.isAbsolute(explicitPath) ? explicitPath : path.resolve(searchStart, explicitPath);
     if (!(await pathExists(absolute))) throw new Error(`Config file not found: ${absolute}`);
     return absolute;
   }
 
-  for (const name of configNames) {
-    const candidate = path.join(repoRoot, name);
-    if (await pathExists(candidate)) return candidate;
+  for (const directory of searchDirectories(repoRoot, searchStart)) {
+    for (const name of configNames) {
+      const candidate = path.join(directory, name);
+      if (await pathExists(candidate)) return candidate;
+    }
   }
 
   return undefined;
 }
 
-export async function loadConfig(repoRoot: string, explicitPath?: string): Promise<{ config: NormalizedConfig; configPath?: string }> {
-  const configPath = await findConfigPath(repoRoot, explicitPath);
+export async function loadConfig(repoRoot: string, explicitPath?: string, searchStart = repoRoot): Promise<{ config: NormalizedConfig; configPath?: string }> {
+  const configPath = await findConfigPath(repoRoot, explicitPath, searchStart);
   if (!configPath) return { config: normalizeConfig() };
 
   const raw = await loadRawConfig(configPath);
   return { config: normalizeConfig(raw), configPath };
 }
 
-export async function loadRuntimeContext(repoRoot: string, explicitConfigPath?: string): Promise<RuntimeContext> {
-  const { config, configPath } = await loadConfig(repoRoot, explicitConfigPath);
-  return { repoRoot, config, configPath };
+export async function loadRuntimeContext(repoRoot: string, explicitConfigPath?: string, searchStart = process.cwd()): Promise<RuntimeContext> {
+  const { config, configPath } = await loadConfig(repoRoot, explicitConfigPath, searchStart);
+  const projectRoot = configPath && isInsideOrEqual(repoRoot, configPath) ? path.dirname(configPath) : repoRoot;
+  const relative = normalizeRelativePath(path.relative(repoRoot, projectRoot));
+  return { repoRoot, projectRoot, projectRelativePath: relative || undefined, config, configPath };
+}
+
+function searchDirectories(repoRoot: string, searchStart: string): string[] {
+  const resolvedRoot = path.resolve(repoRoot);
+  let current = path.resolve(searchStart);
+  if (!isInsideOrEqual(resolvedRoot, current)) current = resolvedRoot;
+
+  const directories: string[] = [];
+  while (isInsideOrEqual(resolvedRoot, current)) {
+    directories.push(current);
+    if (current === resolvedRoot) break;
+    current = path.dirname(current);
+  }
+  return directories;
+}
+
+function isInsideOrEqual(parent: string, child: string): boolean {
+  const relative = path.relative(path.resolve(parent), path.resolve(child));
+  return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+}
+
+function normalizeRelativePath(value: string): string {
+  return value.split(path.sep).filter(Boolean).join("/");
 }
 
 async function loadRawConfig(configPath: string): Promise<StylesIteratorConfig> {
