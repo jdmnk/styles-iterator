@@ -21,7 +21,7 @@ export async function acceptCommand(argv: ParsedArgv, log = new Logger()): Promi
     strategy,
     allowDirty: getBooleanFlag(argv.flags, ["allow-dirty"], false),
   });
-  log.info(message);
+  log.info(log.ok(message));
 
   if (getBooleanFlag(argv.flags, ["cleanup"], false)) {
     await cleanupSession({
@@ -29,7 +29,7 @@ export async function acceptCommand(argv: ParsedArgv, log = new Logger()): Promi
       deleteBranches: getBooleanFlag(argv.flags, ["delete-branches"], false),
       purgeState: getBooleanFlag(argv.flags, ["purge"], false),
     });
-    log.info("Cleaned up session.");
+    log.info(log.ok("Cleaned up session."));
   }
 }
 

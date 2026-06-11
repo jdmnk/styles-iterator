@@ -15,7 +15,7 @@ const fakeAgentPath = path.join(tempRoot, "fake-agent.mjs");
 
 try {
   await fs.mkdir(examplesRoot, { recursive: true });
-  await fs.cp(fixtureRoot, appRoot, { recursive: true });
+  await fs.cp(fixtureRoot, appRoot, { recursive: true, filter: copyFixtureEntry });
   await fs.writeFile(fakeAgentPath, fakeAgentSource(), "utf8");
   await run("git", ["init"], tempRoot);
   await run("git", ["config", "user.email", "styles-iterator@example.local"], tempRoot);
@@ -51,6 +51,15 @@ async function run(command, args, cwd) {
     const stderr = error.stderr ? `\nstderr:\n${error.stderr}` : "";
     throw new Error(`${command} ${args.join(" ")} failed.${stdout}${stderr}`);
   }
+}
+
+async function copyFixtureEntry(source) {
+  const relative = path.relative(fixtureRoot, source);
+  if (!relative) return true;
+  const parts = relative.split(path.sep);
+  if (parts.includes("node_modules") || parts.includes("dist") || parts.includes(".vite")) return false;
+  const stat = await fs.lstat(source);
+  return stat.isDirectory() || stat.isFile();
 }
 
 async function readLatestManifest(root) {

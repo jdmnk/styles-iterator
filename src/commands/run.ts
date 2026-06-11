@@ -65,10 +65,10 @@ export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<
 
   try {
     if (shouldServe) await assertPortsFree(portsForSession(session), context.config.harness.host);
-    log.info(`Created session ${session.id}`);
-    log.info(`State: ${session.stateDir}`);
-    log.info(`Worktrees: ${session.worktreeRoot}`);
-    log.info(`Logs: ${logDir}`);
+    log.info(`Created session ${log.value(session.id)}`);
+    log.info(`State: ${log.path(session.stateDir)}`);
+    log.info(`Worktrees: ${log.path(session.worktreeRoot)}`);
+    log.info(`Logs: ${log.path(logDir)}`);
     const generator = createVariantGenerator(context.config);
     log.info(`Generating ${session.variants.length} variants with concurrency ${context.config.concurrency}. ${generator.label} can be quiet for several minutes.`);
 
@@ -111,7 +111,7 @@ export async function runCommand(argv: ParsedArgv, log = new Logger()): Promise<
     session.harnessUrl = harness.url;
     await saveSession(session);
 
-    log.info(`Harness: ${harness.url}`);
+    log.info(`Harness: ${log.url(harness.url)}`);
     log.info("Press Ctrl+C to stop dev servers. Worktrees and session metadata are kept for later accept/diff/cleanup.");
 
     await termination.wait();

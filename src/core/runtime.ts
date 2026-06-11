@@ -44,7 +44,7 @@ export async function startRuntimeServers(input: {
       session.baseline.runtime = { pid: started.process.pid, port: started.port, url: started.url, readyAt: nowIso(), logPath: started.process.logPath };
       session.baseline.status = "ready";
       await saveSession(session);
-      log.info(`baseline ready at ${started.url}`);
+      log.info(`baseline ready at ${log.url(started.url)}`);
     } catch (error) {
       session.baseline.status = "failed";
       session.baseline.error = formatError(error);
@@ -87,7 +87,7 @@ export async function startRuntimeServers(input: {
       variant.runtime = { pid: started.process.pid, port: started.port, url: started.url, readyAt: nowIso(), logPath: started.process.logPath };
       variant.status = "ready";
       await saveSession(session);
-      childLog.info(`serving at ${started.url}`);
+      childLog.info(`serving at ${childLog.url(started.url)}`);
     } catch (error) {
       variant.status = "failed";
       variant.error = formatError(error);
@@ -183,10 +183,10 @@ function createDevServerTarget(input: {
 }
 
 function logDevServerStart(log: Logger, target: { command: string; cwd: string; logPath: string; url: string }): void {
-  log.info(`starting dev server at ${target.url}`);
-  log.info(`command: ${target.command}`);
-  log.info(`cwd: ${target.cwd}`);
-  log.info(`log: ${target.logPath}`);
+  log.info(`starting dev server at ${log.url(target.url)}`);
+  log.info(`command: ${log.value(target.command)}`);
+  log.info(`cwd: ${log.path(target.cwd)}`);
+  log.info(`log: ${log.path(target.logPath)}`);
 }
 
 function withSpawnLogging(

@@ -14,5 +14,5 @@ export async function cleanupCommand(argv: ParsedArgv, log = new Logger()): Prom
     deleteBranches: getBooleanFlag(argv.flags, ["delete-branches"], false),
     purgeState: getBooleanFlag(argv.flags, ["purge"], false),
   });
-  log.info(`Cleaned up session ${session.id}`);
+  log.info(`${log.ok("Cleaned up session")} ${log.value(session.id)}`);
 }

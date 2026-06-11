@@ -31,6 +31,43 @@ export class Logger {
     return new PrefixedLogger(this.level, prefix);
   }
 
+  value(value: string): string {
+    return this.style("36;1", value);
+  }
+
+  path(value: string): string {
+    return this.style("36", value);
+  }
+
+  url(value: string): string {
+    return this.style("34;1", value);
+  }
+
+  ok(value: string): string {
+    return this.style("32;1", value);
+  }
+
+  warnText(value: string): string {
+    return this.style("33;1", value);
+  }
+
+  bad(value: string): string {
+    return this.style("31;1", value);
+  }
+
+  muted(value: string): string {
+    return this.style("90", value);
+  }
+
+  status(value: string): string {
+    const normalized = value.trim();
+    if (normalized === "ready" || normalized === "passed" || normalized === "clean" || normalized === "ok") return this.ok(value);
+    if (normalized === "failed" || normalized === "dirty") return this.bad(value);
+    if (normalized === "serving" || normalized === "generating" || normalized === "preparing" || normalized === "checking" || normalized === "committing") return this.warnText(value);
+    if (normalized === "skipped" || normalized === "pending") return this.muted(value);
+    return value;
+  }
+
   protected write(level: LogLevel, message: string): void {
     if (priorities[level] < priorities[this.level]) return;
     const stream = streamFor(level);
@@ -40,6 +77,10 @@ export class Logger {
   protected formatLine(level: LogLevel, message: string, stream: NodeJS.WriteStream): string {
     const label = level === "info" ? "" : color(levelLabel(level), `${level}: `, stream);
     return `${label}${message}`;
+  }
+
+  protected style(code: string, value: string): string {
+    return color(code, value, streamFor("info"));
   }
 }
 

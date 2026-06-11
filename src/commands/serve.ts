@@ -31,10 +31,10 @@ export async function serveCommand(argv: ParsedArgv, log = new Logger()): Promis
 
   try {
     await assertPortsFree(portsForSession(session, { servingOnly: true }), context.config.harness.host);
-    log.info(`Resuming session ${session.id}`);
-    log.info(`State: ${session.stateDir}`);
-    log.info(`Worktrees: ${session.worktreeRoot}`);
-    log.info(`Logs: ${logDir}`);
+    log.info(`Resuming session ${log.value(session.id)}`);
+    log.info(`State: ${log.path(session.stateDir)}`);
+    log.info(`Worktrees: ${log.path(session.worktreeRoot)}`);
+    log.info(`Logs: ${log.path(logDir)}`);
     log.info("Starting dev servers from existing generated worktrees. No agent generation will run.");
 
     if (!session.variants.some((variant) => variant.commitSha)) {
@@ -53,7 +53,7 @@ export async function serveCommand(argv: ParsedArgv, log = new Logger()): Promis
     });
     session.harnessUrl = harness.url;
     await saveSession(session);
-    log.info(`Harness: ${harness.url}`);
+    log.info(`Harness: ${log.url(harness.url)}`);
     log.info("The harness updates while dev servers start. Open it now if the browser did not open automatically.");
 
     await startRuntimeServers({ session, config: context.config, logDir, log });
