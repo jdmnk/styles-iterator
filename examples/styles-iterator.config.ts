@@ -68,11 +68,11 @@ type StylesIteratorConfig = {
 };
 
 export default {
-  count: 3,
-  concurrency: 3,
+  count: 2,
+  concurrency: 2,
   basePort: 47000,
   includeBaseline: true,
-  agent: "codex",
+  agent: "cursor",
 
   cursor: {
     bin: "agent",
@@ -95,7 +95,8 @@ export default {
 
   app: {
     prepareCommand: "npm install --prefix vite-react --package-lock=false",
-    devCommand: "npm --prefix vite-react run dev -- --host 127.0.0.1 --port {port}",
+    devCommand:
+      "npm --prefix vite-react run dev -- --host 127.0.0.1 --port {port}",
     url: "http://127.0.0.1:{port}",
     healthPath: "/",
     readinessTimeoutMs: 90_000,
@@ -132,10 +133,7 @@ Keep changes small enough to review.
   },
 
   files: {
-    include: [
-      "vite-react/src/**/*",
-      "vite-react/index.html",
-    ],
+    include: ["vite-react/src/**/*", "vite-react/index.html"],
     exclude: ["**/node_modules/**", "**/.next/**", "**/dist/**", "**/build/**"],
   },
 

@@ -68,8 +68,8 @@ type StylesIteratorConfig = {
 };
 
 export default {
-  count: 3,
-  concurrency: 3,
+  count: 2,
+  concurrency: 2,
   basePort: 47000,
   includeBaseline: true,
   agent: "codex",
@@ -133,14 +133,27 @@ Keep changes small enough to review.
   },
 
   files: {
-    include: ["src/**/*", "app/**/*", "components/**/*", "styles/**/*", "pages/**/*"],
+    include: [
+      "src/**/*",
+      "app/**/*",
+      "components/**/*",
+      "styles/**/*",
+      "pages/**/*",
+    ],
     exclude: ["**/node_modules/**", "**/.next/**", "**/dist/**", "**/build/**"],
   },
 
   guards: {
     allowPackageChanges: false,
     allowLockfileChanges: false,
-    forbiddenGlobs: ["**/.env*", "**/migrations/**", "**/prisma/**", "**/supabase/**", "**/drizzle/**", "**/api/**"],
+    forbiddenGlobs: [
+      "**/.env*",
+      "**/migrations/**",
+      "**/prisma/**",
+      "**/supabase/**",
+      "**/drizzle/**",
+      "**/api/**",
+    ],
     maxFilesChanged: 80,
   },
 
