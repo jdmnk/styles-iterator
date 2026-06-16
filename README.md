@@ -380,10 +380,19 @@ The harness starts at `http://127.0.0.1:8787` by default. It shows:
 - manual reload, plus opt-in auto reload
 - ready-only filtering
 - iframe previews
-- diff stat
-- agent summary
-- agent output logs with download links
+- per-variant **Reroll**, which discards the current iteration and explores a fresh take on the same style direction
+- per-variant **Continue…**, which refines the variant from a custom prompt you type in the harness
+- **+ New variation**, which generates an additional variant on its own worktree and port while the harness is running
+- live "working" status with a per-variant changed-file count and a rebuilding overlay on the preview while an agent runs
+- diff stat, agent summary, and agent output logs (with download links), grouped in a per-card overflow menu
 - accept button per committed variant with `cherry-pick`, `squash`, or `apply`
+
+Reroll, Continue, and New variation run the agent in the background inside the live
+`run`/`serve` process — no need to restart `serve`. The harness keeps polling, so the
+status badge, changed-file count, and preview update as the agent works (file changes
+stream into the iframe through your dev server's hot reload). Each variant branch is kept
+as a single commit from the base commit, so `accept` keeps working unchanged after any
+number of iterations.
 
 Iframes are fast and simple, but some apps block framing with `X-Frame-Options` or CSP. In those cases, use the `Open` link in each card.
 

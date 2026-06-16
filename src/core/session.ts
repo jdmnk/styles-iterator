@@ -92,31 +92,50 @@ function createVariants(input: {
   const variants: Variant[] = [];
   for (let index = 0; index < input.config.count; index += 1) {
     const name = input.config.prompt.variants[index % input.config.prompt.variants.length] ?? `Variant ${index + 1}`;
-    const id = `v${String(index + 1).padStart(2, "0")}-${slugify(name, `variant-${index + 1}`)}`;
-    const branchName = `styles-iterator/${input.sessionId}/${id}`;
-    const port = input.config.basePort + index;
-    const routeAwareUrl = renderTemplate(input.config.app.url, { port, variantId: id, variantName: name, sessionId: input.sessionId });
-    const prompt = buildVariantPrompt({
-      basePrompt: input.promptOverride || input.config.prompt.base,
-      styleDirection: name,
-      variantId: id,
-      routes: input.config.routes,
-      filesInclude: input.config.files.include,
-      filesExclude: input.config.files.exclude,
-    });
-
-    variants.push({
-      id,
+    variants.push(buildVariant({
+      config: input.config,
+      sessionId: input.sessionId,
+      worktreeRoot: input.worktreeRoot,
+      index,
       name,
-      prompt,
-      branchName,
-      worktreePath: path.join(input.worktreeRoot, id),
-      port,
-      url: routeAwareUrl,
-      status: "pending",
-    });
+      port: input.config.basePort + index,
+      promptOverride: input.promptOverride,
+    }));
   }
   return variants;
+}
+
+export function buildVariant(input: {
+  config: NormalizedConfig;
+  sessionId: string;
+  worktreeRoot: string;
+  index: number;
+  name: string;
+  port: number;
+  promptOverride?: string;
+}): Variant {
+  const id = `v${String(input.index + 1).padStart(2, "0")}-${slugify(input.name, `variant-${input.index + 1}`)}`;
+  const branchName = `styles-iterator/${input.sessionId}/${id}`;
+  const url = renderTemplate(input.config.app.url, { port: input.port, variantId: id, variantName: input.name, sessionId: input.sessionId });
+  const prompt = buildVariantPrompt({
+    basePrompt: input.promptOverride || input.config.prompt.base,
+    styleDirection: input.name,
+    variantId: id,
+    routes: input.config.routes,
+    filesInclude: input.config.files.include,
+    filesExclude: input.config.files.exclude,
+  });
+
+  return {
+    id,
+    name: input.name,
+    prompt,
+    branchName,
+    worktreePath: path.join(input.worktreeRoot, id),
+    port: input.port,
+    url,
+    status: "pending",
+  };
 }
 
 function buildVariantPrompt(input: {
@@ -149,6 +168,38 @@ function buildVariantPrompt(input: {
     `Routes to consider: ${input.routes.join(", ")}`,
     `Prefer changing files under: ${input.filesInclude.join(", ")}`,
     `Avoid changing: ${input.filesExclude.join(", ")}`,
+  ].join("\n");
+}
+
+export function buildRerollPrompt(variant: Variant): string {
+  return [
+    variant.prompt.trim(),
+    "",
+    "This is a fresh re-roll of the same style direction.",
+    "The previous attempt has been discarded. Explore a distinctly different execution",
+    "of this direction rather than repeating the earlier result.",
+  ].join("\n");
+}
+
+export function buildContinuePrompt(variant: Variant, instruction: string): string {
+  return [
+    "You are running inside an isolated git worktree created by styles-iterator.",
+    "You previously produced this UI variant; its changes are already present in the worktree.",
+    "",
+    "Style direction:",
+    variant.name,
+    "",
+    "The user wants to refine this variant further. New instruction:",
+    instruction.trim(),
+    "",
+    "Hard constraints:",
+    "- Build on the existing changes; do not start over unless the instruction asks for it.",
+    "- Keep one coherent UI/style iteration.",
+    "- Prefer presentational components, CSS, design tokens, layout, spacing, typography, and visual copy polish.",
+    "- Do not alter product behavior, routes, APIs, database code, auth logic, migrations, package manager config, or tests unless absolutely necessary for styling.",
+    "- Do not install dependencies unless the repository already clearly uses the dependency and it is necessary.",
+    "- Keep changes reviewable and preserve existing TypeScript and framework conventions.",
+    "- At the end, update .styles-iterator-summary.md with the current design direction, files changed, and tradeoffs.",
   ].join("\n");
 }
 

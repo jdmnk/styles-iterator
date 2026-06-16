@@ -51,8 +51,23 @@ const mockSession = {
         worktreePath: "/tmp/styles-iterator-fixture/worktrees/v02",
         port: 47001,
         url: "http://127.0.0.1:47001",
-        status: "serving",
+        status: "ready",
         commitSha: "bbbbbbbb22222222",
+        iterationCount: 2,
+        diffStat: " src/App.tsx | 30 ++++++++++---",
+        summary: "Iterated twice.",
+      },
+      {
+        id: "v03-warm-editorial-landing-page",
+        name: "Warm editorial landing page",
+        prompt: "",
+        branchName: "styles-iterator/fixture/v03-warm-editorial-landing-page",
+        worktreePath: "/tmp/styles-iterator-fixture/worktrees/v03",
+        port: 47003,
+        url: "http://127.0.0.1:47003",
+        status: "generating",
+        commitSha: "cccccccc33333333",
+        progress: { changedCount: 4 },
       },
     ],
   },
@@ -98,6 +113,13 @@ const html = `<!doctype html>
       }
       if (pathname === "/api/accept" && options.method === "POST") {
         return new Response("Accepted fixture variant.", { status: 200, headers: { "content-type": "text/plain" } });
+      }
+      if (pathname === "/api/iterate" && options.method === "POST") {
+        const body = JSON.parse(options.body || "{}");
+        return new Response("Started " + (body.mode || "iterate") + " for " + (body.variantId || "variant") + ".", { status: 202, headers: { "content-type": "text/plain" } });
+      }
+      if (pathname === "/api/variation" && options.method === "POST") {
+        return new Response("Started a new variation.", { status: 202, headers: { "content-type": "text/plain" } });
       }
       return new Response("Not found", { status: 404 });
     };

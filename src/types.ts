@@ -171,6 +171,10 @@ export interface VariantRuntime {
   logPath?: string;
 }
 
+export interface VariantProgress {
+  changedCount: number;
+}
+
 export type SessionProcessKind = "cursor" | "codex" | "prepare" | "check" | "dev-server";
 
 export interface SessionProcess {
@@ -205,6 +209,9 @@ export interface Variant {
   error?: string;
   startedAt?: string;
   completedAt?: string;
+  iterationCount?: number;
+  lastInstruction?: string;
+  progress?: VariantProgress;
 }
 
 export interface BaselineRuntime {

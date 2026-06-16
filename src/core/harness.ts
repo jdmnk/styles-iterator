@@ -17,15 +17,22 @@ export interface HarnessServer {
   close: () => Promise<void>;
 }
 
-export async function startHarness(input: {
+export interface HarnessHandlerInput {
   config: NormalizedConfig;
   getManifest: () => SessionManifest;
   onAccept: (variantId: string, strategy: AcceptStrategy) => Promise<string>;
-}): Promise<HarnessServer> {
+  onIterate?: (variantId: string, mode: "reroll" | "continue", instruction?: string) => Promise<void>;
+  onNewVariation?: (instruction?: string) => Promise<void>;
+}
+
+const VARIATION_LOCK_KEY = "__variation__";
+
+export async function startHarness(input: HarnessHandlerInput): Promise<HarnessServer> {
   const port = await findHarnessPort(input.config.harness.port, input.config.harness.host);
+  const inFlight = new Set<string>();
 
   const server = http.createServer((request: any, response: any) => {
-    void handleRequest(request, response, input).catch((error) => {
+    void handleRequest(request, response, input, inFlight).catch((error) => {
       sendText(response, 500, error instanceof Error ? error.stack || error.message : String(error));
     });
   });
@@ -49,11 +56,8 @@ export async function startHarness(input: {
 async function handleRequest(
   request: any,
   response: any,
-  input: {
-    config: NormalizedConfig;
-    getManifest: () => SessionManifest;
-    onAccept: (variantId: string, strategy: AcceptStrategy) => Promise<string>;
-  },
+  input: HarnessHandlerInput,
+  inFlight: Set<string>,
 ): Promise<void> {
   const url = new URL(request.url || "/", "http://127.0.0.1");
 
@@ -94,6 +98,29 @@ async function handleRequest(
     if (!parsed.variantId) return sendText(response, 400, "variantId is required");
     const message = await input.onAccept(parsed.variantId, parsed.strategy || "cherry-pick");
     return sendText(response, 200, message);
+  }
+  if (request.method === "POST" && url.pathname === "/api/iterate") {
+    if (!input.onIterate) return sendText(response, 501, "Iteration is not available for this session.");
+    const parsed = parseJsonBody(await readBody(request));
+    const variantId = String(parsed.variantId || "");
+    const mode = parsed.mode === "continue" ? "continue" : parsed.mode === "reroll" ? "reroll" : undefined;
+    if (!variantId) return sendText(response, 400, "variantId is required");
+    if (!mode) return sendText(response, 400, "mode must be \"reroll\" or \"continue\"");
+    if (mode === "continue" && !String(parsed.instruction || "").trim()) {
+      return sendText(response, 400, "A prompt is required to continue a variant.");
+    }
+    if (inFlight.has(variantId)) return sendText(response, 409, `${variantId} is already iterating.`);
+    inFlight.add(variantId);
+    void input.onIterate(variantId, mode, parsed.instruction).finally(() => inFlight.delete(variantId));
+    return sendText(response, 202, `Started ${mode} for ${variantId}.`);
+  }
+  if (request.method === "POST" && url.pathname === "/api/variation") {
+    if (!input.onNewVariation) return sendText(response, 501, "New variations are not available for this session.");
+    const parsed = parseJsonBody(await readBody(request));
+    if (inFlight.has(VARIATION_LOCK_KEY)) return sendText(response, 409, "A new variation is already being generated.");
+    inFlight.add(VARIATION_LOCK_KEY);
+    void input.onNewVariation(parsed.instruction).finally(() => inFlight.delete(VARIATION_LOCK_KEY));
+    return sendText(response, 202, "Started a new variation.");
   }
 
   sendText(response, 404, "Not found");
