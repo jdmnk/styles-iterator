@@ -41,6 +41,7 @@ export default {
     base: "Generate one strong UI direction. Focus on visual design only.",
     variants: [
       "Minimal Swiss SaaS",
+      "Maximalist neon chaos — tons of color, crazy visuals, borderline psychotic",
       "Dark premium Linear-style",
       "Warm editorial landing page",
       "Playful startup aesthetic",
