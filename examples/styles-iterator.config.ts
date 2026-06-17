@@ -147,8 +147,8 @@ Keep changes reviewable and coherent across the configured routes.
     `,
     variants: [
       "Minimal Swiss SaaS",
-      "Neo-brutalist chaos",
-      "Dark premium Linear-style — high-craft and refined, soft depth, no pure black",
+      "Neo-brutalist chaos — tons of color, crazy visuals, borderline psychotic",
+      "Dark elegant — high-craft and refined, soft depth, restrained accent, no pure black",
       "Warm editorial landing page",
       "Playful startup aesthetic",
       "Enterprise dashboard polish",
