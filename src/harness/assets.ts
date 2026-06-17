@@ -71,7 +71,7 @@ label { display: inline-flex; align-items: center; gap: 6px; color: #d8d8dd; fon
 .toggle { display: inline-flex; align-items: center; gap: 7px; }
 input[type="checkbox"] { margin: 0; accent-color: var(--accent); }
 
-select, button, .actions a, .modal-actions a {
+select, button, .modal-actions a {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--control);
@@ -80,7 +80,7 @@ select, button, .actions a, .modal-actions a {
   font: inherit;
   font-size: 12px;
   line-height: 1.2;
-  transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+  transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease, color 0.12s ease;
 }
 #route-select { width: 74px; }
 #viewport-select { width: 172px; }
@@ -88,7 +88,7 @@ select, button, .actions a, .modal-actions a {
 #grid-select { width: 118px; }
 #strategy-select { width: 116px; }
 button { cursor: pointer; }
-button:hover, select:hover, .actions a:hover, .modal-actions a:hover { background: var(--control-hover); border-color: #3a3a42; }
+button:hover, select:hover, .modal-actions a:hover { background: var(--control-hover); border-color: #3a3a42; }
 button:disabled { cursor: not-allowed; opacity: 0.45; }
 .btn-primary {
   background: var(--accent-soft);
@@ -114,24 +114,38 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   box-shadow: var(--shadow);
 }
 .window-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 11px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 7px;
+  padding: 10px 11px 10px 9px;
   border-bottom: 1px solid var(--border-soft);
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
 }
-.window-title { min-width: 0; display: grid; gap: 4px; }
-.title-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.drag-handle { flex: 0 0 auto; color: var(--quiet); cursor: grab; font-size: 14px; line-height: 1; padding: 0 1px; }
+.window-title { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 7px; min-width: 0; }
+.window-status { grid-column: 2; grid-row: 1; justify-self: end; min-width: 0; }
+.window-meta { grid-column: 1; grid-row: 2; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.actions { grid-column: 2; grid-row: 2; justify-self: end; display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; }
+.drag-handle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--quiet);
+  cursor: grab;
+  width: 18px;
+  height: 22px;
+  border-radius: 5px;
+}
+.drag-handle:hover { color: var(--muted); background: var(--control-hover); }
 .drag-handle:active { cursor: grabbing; }
-.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 660; font-size: 13px; }
-.meta-line { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.drag-handle svg { width: 15px; height: 15px; pointer-events: none; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 640; font-size: 13px; letter-spacing: -0.005em; }
 .id { color: var(--muted); font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.progress-note { color: var(--busy); font-size: 11px; white-space: nowrap; }
+.progress-note { flex: 0 0 auto; color: var(--busy); font-size: 11px; white-space: nowrap; }
 
-.status { font-size: 10.5px; font-weight: 650; padding: 3px 8px; border-radius: 999px; background: var(--panel-3); color: #d3d3da; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; text-transform: capitalize; }
+.status { font-size: 10.5px; font-weight: 650; padding: 3px 9px; border-radius: 999px; background: var(--panel-3); color: #d3d3da; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; text-transform: capitalize; max-width: 100%; overflow: hidden; }
 .status.ready { background: var(--ok-bg); color: var(--ok); }
 .status.failed { background: var(--bad-bg); color: var(--bad); }
 .status.accepted { background: var(--warn-bg); color: var(--warn); }
@@ -139,10 +153,28 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .status .pulse { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1.1s ease-in-out infinite; }
 @keyframes pulse { 0%,100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1); } }
 
-.actions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; flex-wrap: wrap; }
-.actions a { text-decoration: none; }
-.actions a.meta-action, .actions button.meta-action { color: #d5d5d8; }
-.icon-btn { padding: 7px 9px; font-weight: 700; line-height: 1; }
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.icon-btn svg { width: 16px; height: 16px; pointer-events: none; }
+.icon-btn:hover { background: var(--control-hover); color: var(--text); border-color: var(--border); }
+.icon-btn:disabled { opacity: 0.38; cursor: not-allowed; background: transparent; border-color: transparent; color: var(--muted); }
+.icon-btn.primary { color: #dfe5ff; background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.icon-btn.primary:hover { background: color-mix(in srgb, var(--accent-soft) 78%, var(--accent)); border-color: var(--accent); color: #fff; }
+.icon-btn.primary:disabled { background: transparent; border-color: transparent; }
 
 .frame-shell { position: relative; overflow: auto; background: #060608; min-height: 0; height: 100%; }
 iframe { display: block; border: 0; background: white; transform-origin: top left; }
@@ -228,12 +260,12 @@ export const harnessHtml = `<!doctype html>
 export const harnessClientJs = `
 const BUSY_STATUSES = new Set(["preparing", "generating", "guarding", "checking", "committing", "serving"]);
 const STEP_LABELS = {
-  preparing: "preparing worktree",
+  preparing: "preparing",
   generating: "generating",
-  guarding: "guarding changes",
-  checking: "running checks",
+  guarding: "guarding",
+  checking: "checking",
   committing: "committing",
-  serving: "starting server",
+  serving: "starting",
 };
 
 const state = {
@@ -569,26 +601,31 @@ function updateCard(card, item, viewport, scale) {
   const isVariant = item.kind === "variant";
   const canIterate = isVariant && !busy;
 
+  const metaText = escapeHtml(item.id)
+    + (item.commitSha ? " · " + escapeHtml(item.commitSha.slice(0, 8)) : "")
+    + (item.iterationCount ? " · iter " + item.iterationCount : "")
+    + (item.acceptedStrategy ? " · " + escapeHtml(item.acceptedStrategy) : "");
+
   const header = card.querySelector(".window-header");
   header.innerHTML = [
     '<div class="window-title">',
-      '<div class="title-line">',
-        '<span class="drag-handle" title="Drag to move">⠿</span>',
-        '<div class="name">' + escapeHtml(item.name || item.id) + '</div>',
-      '</div>',
-      '<div class="meta-line">',
-        '<span class="id">' + escapeHtml(item.id) + (item.commitSha ? " · " + escapeHtml(item.commitSha.slice(0, 8)) : "") + (item.iterationCount ? " · iter " + item.iterationCount : "") + (item.acceptedStrategy ? " · " + escapeHtml(item.acceptedStrategy) : "") + '</div>',
-        progressNote,
-      '</div>',
+      '<span class="drag-handle" title="Drag to move" aria-label="Drag to move">' + svgIcon("grip") + '</span>',
+      '<span class="name" title="' + escapeAttr(item.name || item.id) + '">' + escapeHtml(item.name || item.id) + '</span>',
+    '</div>',
+    '<div class="window-status">',
+      '<span class="status ' + statusClass + '">' + (busy ? '<span class="pulse"></span>' : '') + escapeHtml(statusText) + '</span>',
+    '</div>',
+    '<div class="window-meta">',
+      '<span class="id" title="' + escapeAttr(item.id) + '">' + metaText + '</span>',
+      progressNote,
     '</div>',
     '<div class="actions">',
-      '<span class="status ' + statusClass + '">' + (busy ? '<span class="pulse"></span>' : '') + escapeHtml(statusText) + '</span>',
-      hasFrame ? '<a href="' + escapeAttr(url) + '" target="_blank" rel="noreferrer">Open</a>' : '',
-      ready ? '<button type="button" class="reload-window">Reload</button>' : '',
-      canIterate && item.commitSha ? '<button type="button" class="reroll-window">Reroll</button>' : '',
-      canIterate && item.commitSha ? '<button type="button" class="continue-window">Continue…</button>' : '',
-      isVariant ? '<button type="button" class="accept-window btn-primary" ' + (!item.commitSha || item.acceptedAt || busy ? "disabled" : "") + '>Accept</button>' : '',
-      '<button type="button" class="menu-window icon-btn meta-action" title="More">···</button>',
+      hasFrame ? '<a class="icon-btn open-window" href="' + escapeAttr(url) + '" target="_blank" rel="noreferrer" title="Open in new tab" aria-label="Open in new tab">' + svgIcon("open") + '</a>' : '',
+      ready ? actionButton("reload-window", "reload", "Reload preview") : '',
+      canIterate && item.commitSha ? actionButton("reroll-window", "reroll", "Reroll — fresh take on this direction") : '',
+      canIterate && item.commitSha ? actionButton("continue-window", "continue", "Continue with a prompt") : '',
+      isVariant ? actionButton("accept-window", "accept", "Accept (" + state.strategy + ")", { primary: true, disabled: !item.commitSha || Boolean(item.acceptedAt) || busy }) : '',
+      actionButton("menu-window", "more", "More actions"),
     '</div>',
   ].join("");
 
@@ -989,6 +1026,25 @@ function escapeHtml(value) {
 
 function escapeAttr(value) {
   return escapeHtml(value).replaceAll("'", "&#39;");
+}
+
+const ICON_PATHS = {
+  open: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  reload: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/>',
+  reroll: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  continue: '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a1 1 0 0 1 3 3l-9 9-3.5 1 1-3.5z"/>',
+  accept: '<path d="M20 6 9 17l-5-5"/>',
+  more: '<circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
+  grip: '<circle cx="9" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.4" fill="currentColor" stroke="none"/>',
+};
+
+function svgIcon(name) {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON_PATHS[name] || "") + '</svg>';
+}
+
+function actionButton(cls, icon, title, options = {}) {
+  const classes = "icon-btn" + (options.primary ? " primary" : "") + " " + cls;
+  return '<button type="button" class="' + classes + '" title="' + escapeAttr(title) + '" aria-label="' + escapeAttr(title) + '"' + (options.disabled ? " disabled" : "") + '>' + svgIcon(icon) + '</button>';
 }
 
 fetchSession().catch((error) => {
