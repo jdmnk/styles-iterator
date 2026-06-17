@@ -67,6 +67,10 @@ export async function serveCommand(argv: ParsedArgv, log = new Logger()): Promis
     } else {
       await saveSession(session);
     }
+
+    if (termination.requested) {
+      log.info(`Tip: run ${log.value("styles-iterator cleanup")} to remove generated worktrees and stop leftover processes (add ${log.value("--all")} to clear every session).`);
+    }
   }
 }
 

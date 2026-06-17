@@ -11,6 +11,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 - Claude Code CLI support as a generator, now the default agent, using a cheap `haiku` model by default.
 - In-harness iteration: reroll a variant, continue it with a custom prompt, and add a new variation while the harness is running — no need to restart `serve`.
 - Live per-variant progress in the harness (status, changed-file count, rebuilding overlay) and a one-time auto refresh once a preview becomes ready.
+- `cleanup --all` to clear every session at once; combined with `--purge` it removes the entire `.styles-iterator` directory, including state left by interrupted runs.
+- A cleanup reminder printed when a `run` or `serve` session is interrupted.
 - A brand logo, served as the harness favicon and shown in the header.
 
 ### Changed

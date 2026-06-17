@@ -11,7 +11,7 @@ Usage:
   styles-iterator list [--session <id>]
   styles-iterator diff <variant-id> [--session <id>]
   styles-iterator accept <variant-id> [--strategy cherry-pick|squash|apply] [--session <id>] [--cleanup]
-  styles-iterator cleanup [session-id] [--delete-branches] [--purge]
+  styles-iterator cleanup [session-id] [--all] [--delete-branches] [--purge]
 
 Common run flags:
   --count, -n          Number of variants

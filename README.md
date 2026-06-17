@@ -29,7 +29,7 @@ Usage:
   styles-iterator list [--session <id>]
   styles-iterator diff <variant-id> [--session <id>]
   styles-iterator accept <variant-id> [--strategy cherry-pick|squash|apply] [--session <id>] [--cleanup]
-  styles-iterator cleanup [session-id] [--delete-branches] [--purge]
+  styles-iterator cleanup [session-id] [--all] [--delete-branches] [--purge]
 ```
 
 ## What It Does
@@ -194,12 +194,12 @@ export default {
 ```bash
 styles-iterator init [--format ts|mjs] [--force]
 styles-iterator doctor [--config <path>]
-styles-iterator run [prompt] [--agent cursor|codex] [--count 3] [--concurrency 3] [--model <model>] [--no-open] [--no-serve]
+styles-iterator run [prompt] [--agent cursor|codex|claude] [--count 3] [--concurrency 3] [--model <model>] [--no-open] [--no-serve]
 styles-iterator serve [session-id] [--config <path>] [--no-open]
 styles-iterator list [--session <id>]
 styles-iterator diff <variant-id> [--session <id>]
 styles-iterator accept <variant-id> [--strategy cherry-pick|squash|apply] [--session <id>] [--cleanup]
-styles-iterator cleanup [session-id] [--delete-branches] [--purge]
+styles-iterator cleanup [session-id] [--all] [--delete-branches] [--purge]
 ```
 
 ## What Happens During Run
@@ -491,6 +491,12 @@ Also delete generated branches and local session state:
 
 ```bash
 styles-iterator cleanup --delete-branches --purge
+```
+
+Clean up every session at once (not just the most recent). Combined with `--purge`, this removes the entire `.styles-iterator` directory, including worktrees and state left behind by interrupted runs:
+
+```bash
+styles-iterator cleanup --all --delete-branches --purge
 ```
 
 Unlink a source install:
