@@ -295,6 +295,7 @@ export const harnessHtml = `<!doctype html>
 export const harnessClientJs = `
 const BRAND_LOGO = ${JSON.stringify(brandLogoSvg)};
 const BUSY_STATUSES = new Set(["preparing", "generating", "guarding", "checking", "committing", "serving"]);
+const POST_READY_REFRESH_MS = 1500;
 const STEP_LABELS = {
   preparing: "preparing",
   generating: "generating",
@@ -319,6 +320,7 @@ const state = {
   pendingIds: new Set(),
   spans: new Map(),
   heights: new Map(),
+  readyRefreshed: new Set(),
   focusedKey: null,
   cards: new Map(),
   board: null,
@@ -613,6 +615,7 @@ function renderGrid(session) {
     state.cards.delete(key);
     state.spans.delete(key);
     state.heights.delete(key);
+    state.readyRefreshed.delete(key);
     if (state.focusedKey === key) state.focusedKey = null;
   }
 
@@ -755,11 +758,24 @@ function updateCard(card, item, viewport, scale) {
   });
   header.querySelector(".menu-window").addEventListener("click", (event) => openCardMenu(event.currentTarget, item, key));
 
-  const wasBusy = card.dataset.busy === "1";
   card.dataset.busy = busy ? "1" : "0";
   renderFrame(card.querySelector(".frame-shell"), { ready, busy, hasFrame, url, viewport, scale, item });
-  // When a variant finishes (re)building, reload the iframe so the fresh build shows.
-  if (wasBusy && ready) reloadFrame(key);
+  schedulePostReadyRefresh(key, ready);
+}
+
+// Once a preview becomes ready, reload its iframe one time shortly after, so a frame that
+// loaded a beat too early (server just came up / fresh build) shows the real site. Tracked
+// per ready-cycle: it fires once, and only re-arms after the card goes busy again — never loops.
+function schedulePostReadyRefresh(key, ready) {
+  if (!ready) {
+    state.readyRefreshed.delete(key);
+    return;
+  }
+  if (state.readyRefreshed.has(key)) return;
+  state.readyRefreshed.add(key);
+  setTimeout(() => {
+    if (state.cards.has(key)) reloadFrame(key);
+  }, POST_READY_REFRESH_MS);
 }
 
 function openCardMenu(anchor, item, key) {
