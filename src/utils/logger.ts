@@ -121,6 +121,13 @@ function levelLabel(level: LogLevel): string {
 
 function prefixColor(prefix: string): string {
   const colors = ["36", "35", "34", "32", "33", "95", "96", "92", "93", "94"];
+  // Variant ids look like "v01-...", "v02-...". Color them by their index so the first
+  // ten get distinct, non-repeating colors instead of hashing into accidental collisions.
+  const numbered = /^v(\d+)/i.exec(prefix);
+  if (numbered) {
+    const index = Number.parseInt(numbered[1], 10) - 1;
+    if (Number.isInteger(index) && index >= 0) return colors[index % colors.length] ?? "36";
+  }
   let hash = 0;
   for (const char of prefix) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return colors[hash % colors.length] ?? "36";
