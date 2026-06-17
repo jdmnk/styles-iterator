@@ -50,10 +50,10 @@ body { margin: 0; background: var(--bg); color: var(--text); }
 }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .brand-mark {
-  width: 26px; height: 26px; border-radius: 7px; flex: 0 0 auto;
-  background: linear-gradient(140deg, var(--accent), #9a7bff);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12);
+  width: 27px; height: 27px; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
 }
+.brand-mark svg { width: 100%; height: 100%; display: block; }
 .brand-text { min-width: 0; display: grid; gap: 2px; }
 h1 { font-size: 13.5px; font-weight: 680; margin: 0; letter-spacing: -0.01em; white-space: nowrap; }
 .session-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
@@ -241,12 +241,32 @@ iframe { display: block; border: 0; background: white; transform-origin: top lef
 }
 `;
 
+// Single source for the brand mark. Three stacked rounded "screens" (the front one
+// accent-filled with content lines) evoke comparing multiple UI variants. Used inline
+// in the header and served as the favicon, so it stays defined in exactly one place.
+export const brandLogoSvg = `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="styles-iterator logo">
+  <defs>
+    <linearGradient id="siLogoGradient" x1="13" y1="4" x2="29" y2="20" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7d93ff"/>
+      <stop offset="1" stop-color="#a079ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="3.4" y="12" width="14.2" height="14.2" rx="3.3" fill="#191920" stroke="#34343f" stroke-width="1.4"/>
+  <rect x="8.4" y="8" width="14.2" height="14.2" rx="3.3" fill="#20202a" stroke="#45455a" stroke-width="1.4"/>
+  <rect x="13.2" y="3.8" width="15" height="15" rx="3.6" fill="url(#siLogoGradient)"/>
+  <rect x="16.2" y="8.1" width="9" height="1.7" rx="0.85" fill="#ffffff" fill-opacity="0.9"/>
+  <rect x="16.2" y="11.4" width="6" height="1.7" rx="0.85" fill="#ffffff" fill-opacity="0.62"/>
+</svg>`;
+
 export const harnessHtml = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>styles-iterator</title>
+  <meta name="description" content="Compare AI-produced UI variants side by side in a local harness." />
+  <meta name="theme-color" content="#0b0b0d" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/vendor/gridstack.css" />
   <link rel="stylesheet" href="/style.css" />
 </head>
@@ -258,6 +278,7 @@ export const harnessHtml = `<!doctype html>
 </html>`;
 
 export const harnessClientJs = `
+const BRAND_LOGO = ${JSON.stringify(brandLogoSvg)};
 const BUSY_STATUSES = new Set(["preparing", "generating", "guarding", "checking", "committing", "serving"]);
 const STEP_LABELS = {
   preparing: "preparing",
@@ -410,7 +431,7 @@ function renderHeader(session) {
   const visibleCount = items.length - closed.length;
   header.innerHTML = [
     '<div class="brand">',
-      '<div class="brand-mark"></div>',
+      '<span class="brand-mark">' + BRAND_LOGO + '</span>',
       '<div class="brand-text">',
         '<h1>styles-iterator</h1>',
         '<div class="session-line">',

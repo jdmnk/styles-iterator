@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import type { AcceptStrategy, NormalizedConfig, SessionManifest } from "../types.js";
-import { harnessClientJs, harnessCss, harnessHtml } from "../harness/assets.js";
+import { brandLogoSvg, harnessClientJs, harnessCss, harnessHtml } from "../harness/assets.js";
 import { isPortFree } from "../utils/port.js";
 import { findVariant } from "./session.js";
 
@@ -62,6 +62,7 @@ async function handleRequest(
   const url = new URL(request.url || "/", "http://127.0.0.1");
 
   if (request.method === "GET" && url.pathname === "/") return sendHtml(response, harnessHtml);
+  if (request.method === "GET" && (url.pathname === "/favicon.svg" || url.pathname === "/logo.svg")) return send(response, 200, "image/svg+xml; charset=utf-8", brandLogoSvg);
   if (request.method === "GET" && url.pathname === "/favicon.ico") return send(response, 204, "image/x-icon", "");
   if (request.method === "GET" && url.pathname === "/vendor/gridstack.js") return send(response, 200, "text/javascript; charset=utf-8", await fs.readFile(gridstackJsPath, "utf8"));
   if (request.method === "GET" && url.pathname === "/vendor/gridstack.css") return send(response, 200, "text/css; charset=utf-8", await fs.readFile(gridstackCssPath, "utf8"));
