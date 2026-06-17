@@ -82,7 +82,7 @@ export default {
   concurrency: 3,
   basePort: 47000,
   includeBaseline: true,
-  agent: "codex",
+  agent: "claude",
 
   cursor: {
     bin: "agent",
@@ -187,6 +187,6 @@ Keep changes small enough to review.
     persistServersOnExit: false,
     autoRefresh: false,
     autoRefreshIntervalMs: 10_000,
-    gridColumns: "auto",
+    gridColumns: 2,
   },
 } satisfies StylesIteratorConfig;

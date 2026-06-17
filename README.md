@@ -41,7 +41,7 @@ Requirements:
 - Node.js 20.11 or newer
 - pnpm 10
 - Git
-- Codex CLI available as `codex` (default), Claude Code CLI available as `claude` when `agent: "claude"`, or Cursor Agent CLI available as `agent` when `agent: "cursor"`
+- Claude Code CLI available as `claude` (default), Codex CLI available as `codex` when `agent: "codex"`, or Cursor Agent CLI available as `agent` when `agent: "cursor"`
 
 ## What It Does
 
@@ -49,7 +49,7 @@ The CLI will:
 
 1. require a clean base Git worktree by default, except for the loaded `styles-iterator.config.*`
 2. create one branch and Git worktree per variant under `.styles-iterator/worktrees/`
-3. run the configured agent against each worktree: Codex CLI with `gpt-5.4` low by default, Claude Code CLI with the cheap `haiku` model when `agent: "claude"`, or Cursor Agent when `agent: "cursor"`
+3. run the configured agent against each worktree: Claude Code CLI with the cheap `haiku` model by default, Codex CLI with `gpt-5.4` low when `agent: "codex"`, or Cursor Agent when `agent: "cursor"`
 4. run configured checks such as lint and typecheck
 5. commit each successful variant on its own branch
 6. run each variant on its own local port
@@ -123,7 +123,7 @@ The `cursor` shell command is different: it opens files and folders in the Curso
 
 ## Install Codex CLI
 
-Codex CLI is the default generator. Install it with OpenAI's official installer:
+Codex CLI is an optional generator, used when `agent: "codex"`. Install it with OpenAI's official installer:
 
 ```bash
 curl -fsSL https://chatgpt.com/codex/install.sh | sh
@@ -159,7 +159,7 @@ export default {
 
 ## Install Claude Code CLI
 
-Claude Code CLI is optional and only needed when `agent: "claude"`. Install it with the official npm package:
+Claude Code CLI is the default generator. Install it with the official npm package:
 
 ```bash
 npm install -g @anthropic-ai/claude-code
@@ -220,7 +220,7 @@ export default {
   concurrency: 3,
   basePort: 47000,
   includeBaseline: true,
-  agent: "codex",
+  agent: "claude",
 
   cursor: {
     bin: "agent",
@@ -384,7 +384,7 @@ Values inserted into `codex.command` are shell-quoted automatically. Supported t
 
 ## Claude Code CLI Configuration
 
-Enable Claude Code with:
+Claude Code is the default agent, so no `agent` setting is required. Set it explicitly if another agent is configured:
 
 ```ts
 export default {

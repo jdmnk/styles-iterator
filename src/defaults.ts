@@ -17,7 +17,7 @@ export function normalizeConfig(input: StylesIteratorConfig = {}): NormalizedCon
   const variants = input.prompt?.variants?.length ? input.prompt.variants : defaultVariantNames;
 
   return {
-    agent: input.agent ?? "codex",
+    agent: input.agent ?? "claude",
     count,
     concurrency: Math.max(1, Math.floor(input.concurrency ?? Math.min(3, count))),
     basePort: input.basePort ?? 47000,
