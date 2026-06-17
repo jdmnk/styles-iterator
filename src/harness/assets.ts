@@ -156,9 +156,9 @@ body.resizing, body.resizing * { user-select: none !important; }
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
 }
 .window-title { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 7px; min-width: 0; }
-.window-status { grid-column: 2; grid-row: 1; justify-self: end; min-width: 0; }
+.actions { grid-column: 2; grid-row: 1; justify-self: end; display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; }
 .window-meta { grid-column: 1; grid-row: 2; display: flex; align-items: center; gap: 8px; min-width: 0; }
-.actions { grid-column: 2; grid-row: 2; justify-self: end; display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; }
+.window-status { grid-column: 2; grid-row: 2; justify-self: end; min-width: 0; }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 640; font-size: 13px; letter-spacing: -0.005em; }
 .id { color: var(--muted); font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .progress-note { flex: 0 0 auto; color: var(--busy); font-size: 11px; white-space: nowrap; }
