@@ -1,14 +1,10 @@
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { harnessClientJs, harnessCss } from "../dist/harness/assets.js";
 
-const require = createRequire(import.meta.url);
 const outputPath = path.resolve(process.argv[2] || path.join(os.tmpdir(), "styles-iterator-harness-fixture.html"));
-const gridstackCss = await fs.readFile(require.resolve("gridstack/dist/gridstack.min.css"), "utf8");
-const gridstackJs = await fs.readFile(require.resolve("gridstack/dist/gridstack-all.js"), "utf8");
 
 const mockSession = {
   manifest: {
@@ -91,7 +87,6 @@ const html = `<!doctype html>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>styles-iterator harness fixture</title>
-  <style>${gridstackCss}</style>
   <style>${harnessCss}</style>
 </head>
 <body>
@@ -124,7 +119,6 @@ const html = `<!doctype html>
       return new Response("Not found", { status: 404 });
     };
   </script>
-  <script>${gridstackJs}</script>
   <script>${harnessClientJs}</script>
 </body>
 </html>`;

@@ -133,7 +133,7 @@ export function normalizeConfig(input: StylesIteratorConfig = {}): NormalizedCon
       persistServersOnExit: input.harness?.persistServersOnExit ?? false,
       autoRefresh: input.harness?.autoRefresh ?? false,
       autoRefreshIntervalMs: normalizeRefreshInterval(input.harness?.autoRefreshIntervalMs),
-      gridColumns: normalizeGridColumns(input.harness?.gridColumns),
+      gridColumns: normalizeGridColumns(input.harness?.gridColumns ?? 2),
     },
   };
 }

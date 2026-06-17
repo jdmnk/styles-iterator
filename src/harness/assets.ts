@@ -103,16 +103,24 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .closed-tray button { padding: 6px 9px; font-size: 12px; }
 
 .workspace { padding: 16px; }
-.grid-stack { min-height: calc(100vh - 120px); }
-.grid-stack-item-content {
+.board {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+  min-height: calc(100vh - 120px);
+}
+.card {
   display: grid;
   grid-template-rows: auto 1fr;
+  height: var(--card-h, 520px);
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--panel);
   overflow: hidden;
   box-shadow: var(--shadow);
 }
+.card.focused { grid-column: 1 / -1; height: var(--card-h-focus, 78vh); }
 .window-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -127,20 +135,6 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .window-status { grid-column: 2; grid-row: 1; justify-self: end; min-width: 0; }
 .window-meta { grid-column: 1; grid-row: 2; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .actions { grid-column: 2; grid-row: 2; justify-self: end; display: flex; align-items: center; gap: 3px; flex-wrap: nowrap; }
-.drag-handle {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--quiet);
-  cursor: grab;
-  width: 18px;
-  height: 22px;
-  border-radius: 5px;
-}
-.drag-handle:hover { color: var(--muted); background: var(--control-hover); }
-.drag-handle:active { cursor: grabbing; }
-.drag-handle svg { width: 15px; height: 15px; pointer-events: none; }
 .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 640; font-size: 13px; letter-spacing: -0.005em; }
 .id { color: var(--muted); font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .progress-note { flex: 0 0 auto; color: var(--busy); font-size: 11px; white-space: nowrap; }
@@ -190,8 +184,7 @@ iframe { display: block; border: 0; background: white; transform-origin: top lef
 
 .empty { padding: 36px; color: var(--muted); font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 .error { color: var(--bad); font-size: 12px; white-space: pre-wrap; }
-.grid-stack-placeholder > .placeholder-content { background: var(--panel-3); border: 1px dashed #55555d; border-radius: var(--radius); }
-.ui-resizable-handle { opacity: 0.7; }
+.icon-btn.active { color: #dfe5ff; background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
 
 .menu {
   position: fixed; z-index: 200; min-width: 168px; padding: 5px;
@@ -267,12 +260,10 @@ export const harnessHtml = `<!doctype html>
   <meta name="description" content="Compare AI-produced UI variants side by side in a local harness." />
   <meta name="theme-color" content="#0b0b0d" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/vendor/gridstack.css" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <div id="app"></div>
-  <script src="/vendor/gridstack.js"></script>
   <script src="/client.js"></script>
 </body>
 </html>`;
@@ -299,12 +290,13 @@ const state = {
   autoRefreshIntervalMs: 10000,
   autoRefreshTimer: null,
   autoRefreshTimerKey: "",
-  gridColumns: "auto",
+  gridColumns: 2,
   closedIds: new Set(),
   pendingIds: new Set(),
+  spans: new Map(),
+  focusedKey: null,
   cards: new Map(),
-  grid: null,
-  layoutKey: "",
+  board: null,
   defaultsApplied: false,
   session: null,
 };
@@ -408,20 +400,12 @@ function ensureLayout(root) {
 
   const workspace = document.createElement("main");
   workspace.className = "workspace";
-  const grid = document.createElement("div");
-  grid.id = "preview-grid";
-  grid.className = "grid-stack";
-  workspace.appendChild(grid);
+  const board = document.createElement("div");
+  board.id = "preview-board";
+  board.className = "board";
+  workspace.appendChild(board);
   root.appendChild(workspace);
-  state.grid = GridStack.init({
-    column: 12,
-    cellHeight: 96,
-    margin: 12,
-    float: false,
-    draggable: { handle: ".drag-handle" },
-    resizable: { handles: "e,se,s,sw,w" },
-    alwaysShowResizeHandle: true,
-  }, grid);
+  state.board = board;
 }
 
 function renderHeader(session) {
@@ -448,7 +432,7 @@ function renderHeader(session) {
         '<div class="section-label">View</div>',
         '<label class="control"><span>Route</span><select id="route-select"></select></label>',
         '<label class="control"><span>Viewport</span><select id="viewport-select"></select></label>',
-        '<label class="control"><span>Zoom</span><select id="scale-select"></select></label>',
+        state.viewportName !== "responsive" ? '<label class="control" title="Scale the fixed-size preview to fit"><span>Zoom</span><select id="scale-select"></select></label>' : '',
         '<label class="control"><span>Grid</span><select id="grid-select"></select></label>',
       '</div>',
       '<div class="toolbar-group">',
@@ -489,16 +473,17 @@ function renderHeader(session) {
   });
 
   const scaleSelect = header.querySelector("#scale-select");
-  fillSelect(scaleSelect, [
-    { value: "0.5", label: "50%" },
-    { value: "0.75", label: "75%" },
-    { value: "1", label: "100%" },
-  ], String(state.scale));
-  scaleSelect.disabled = state.viewportName === "responsive";
-  scaleSelect.addEventListener("change", (event) => {
-    state.scale = Number(event.target.value);
-    render();
-  });
+  if (scaleSelect) {
+    fillSelect(scaleSelect, [
+      { value: "0.5", label: "50%" },
+      { value: "0.75", label: "75%" },
+      { value: "1", label: "100%" },
+    ], String(state.scale));
+    scaleSelect.addEventListener("change", (event) => {
+      state.scale = Number(event.target.value);
+      render();
+    });
+  }
 
   fillSelect(header.querySelector("#grid-select"), [
     { value: "auto", label: "Auto grid" },
@@ -509,7 +494,6 @@ function renderHeader(session) {
   ], String(state.gridColumns));
   header.querySelector("#grid-select").addEventListener("change", (event) => {
     state.gridColumns = normalizeGridColumns(event.target.value);
-    state.layoutKey = "";
     render();
   });
 
@@ -567,8 +551,13 @@ function renderHeader(session) {
 function renderGrid(session) {
   const viewport = resolveViewport(session);
   const scale = Number(state.scale) || 1;
-  const grid = document.getElementById("preview-grid");
-  if (!state.grid) return;
+  const board = state.board;
+  if (!board) return;
+  const columns = activeColumnCount();
+  board.style.gridTemplateColumns = state.gridColumns === "auto"
+    ? "repeat(auto-fill, minmax(380px, 1fr))"
+    : "repeat(" + columns + ", minmax(0, 1fr))";
+
   const visibleKeys = new Set();
   const visibleItems = collectItems(session).filter((item) => {
     if (state.readyOnly && item.status !== "ready") return false;
@@ -581,31 +570,42 @@ function renderGrid(session) {
     let card = state.cards.get(key);
     if (!card) {
       card = document.createElement("article");
-      card.className = "grid-stack-item";
+      card.className = "card";
       card.dataset.key = key;
-      card.innerHTML = '<div class="grid-stack-item-content"><div class="window-header"></div><div class="frame-shell"></div></div>';
+      card.innerHTML = '<div class="window-header"></div><div class="frame-shell"></div>';
       state.cards.set(key, card);
-      grid.appendChild(card);
-      state.grid.makeWidget(card, defaultWidgetOptions(visibleItems.length));
+      board.appendChild(card);
     }
     updateCard(card, item, viewport, scale);
+    applyCardSpan(card, key, columns);
   }
 
   for (const [key, card] of state.cards) {
     if (visibleKeys.has(key)) continue;
-    if (state.grid && card.parentElement) state.grid.removeWidget(card, true, false);
-    else card.remove();
+    // Removing the node (rather than reparenting) avoids reloading surviving iframes.
+    card.remove();
     state.cards.delete(key);
+    state.spans.delete(key);
+    if (state.focusedKey === key) state.focusedKey = null;
   }
-
-  applyGridLayout(visibleItems);
 
   if (!visibleKeys.size) {
-    if (!grid.querySelector(":scope > .empty")) grid.innerHTML = '<div class="empty">No visible previews.</div>';
+    if (!board.querySelector(":scope > .empty")) board.innerHTML = '<div class="empty">No visible previews.</div>';
   } else {
-    const empty = grid.querySelector(":scope > .empty");
+    const empty = board.querySelector(":scope > .empty");
     if (empty) empty.remove();
   }
+}
+
+function applyCardSpan(card, key, columns) {
+  if (state.focusedKey === key) {
+    card.classList.add("focused");
+    card.style.gridColumn = "1 / -1";
+    return;
+  }
+  card.classList.remove("focused");
+  const span = Math.max(1, Math.min(state.spans.get(key) || 1, columns));
+  card.style.gridColumn = span > 1 ? "span " + span : "auto";
 }
 
 function updateCard(card, item, viewport, scale) {
@@ -621,6 +621,8 @@ function updateCard(card, item, viewport, scale) {
     : '';
   const isVariant = item.kind === "variant";
   const canIterate = isVariant && !busy;
+  const key = itemKey(item);
+  const focused = state.focusedKey === key;
 
   const metaText = escapeHtml(item.id)
     + (item.commitSha ? " · " + escapeHtml(item.commitSha.slice(0, 8)) : "")
@@ -630,7 +632,6 @@ function updateCard(card, item, viewport, scale) {
   const header = card.querySelector(".window-header");
   header.innerHTML = [
     '<div class="window-title">',
-      '<span class="drag-handle" title="Drag to move" aria-label="Drag to move">' + svgIcon("grip") + '</span>',
       '<span class="name" title="' + escapeAttr(item.name || item.id) + '">' + escapeHtml(item.name || item.id) + '</span>',
     '</div>',
     '<div class="window-status">',
@@ -645,12 +646,12 @@ function updateCard(card, item, viewport, scale) {
       ready ? actionButton("reload-window", "reload", "Reload preview") : '',
       canIterate && item.commitSha ? actionButton("reroll-window", "reroll", "Reroll — fresh take on this direction") : '',
       canIterate && item.commitSha ? actionButton("continue-window", "continue", "Continue with a prompt") : '',
+      actionButton("focus-window", focused ? "minimize" : "focus", focused ? "Exit focus" : "Focus (full width)", { active: focused }),
       isVariant ? actionButton("accept-window", "accept", "Accept (" + state.strategy + ")", { primary: true, disabled: !item.commitSha || Boolean(item.acceptedAt) || busy }) : '',
       actionButton("menu-window", "more", "More actions"),
     '</div>',
   ].join("");
 
-  const key = itemKey(item);
   const reload = header.querySelector(".reload-window");
   if (reload) reload.addEventListener("click", () => reloadFrame(key));
   const reroll = header.querySelector(".reroll-window");
@@ -662,6 +663,10 @@ function updateCard(card, item, viewport, scale) {
   if (cont) cont.addEventListener("click", () => promptContinue(item));
   const accept = header.querySelector(".accept-window");
   if (accept) accept.addEventListener("click", () => acceptVariant(item.id).catch((error) => toast(error.message || error, true)));
+  header.querySelector(".focus-window").addEventListener("click", () => {
+    state.focusedKey = state.focusedKey === key ? null : key;
+    render();
+  });
   header.querySelector(".menu-window").addEventListener("click", (event) => openCardMenu(event.currentTarget, item, key));
 
   const wasBusy = card.dataset.busy === "1";
@@ -673,6 +678,12 @@ function updateCard(card, item, viewport, scale) {
 
 function openCardMenu(anchor, item, key) {
   const entries = [];
+  const columns = activeColumnCount();
+  if (columns > 1 && state.focusedKey !== key) {
+    const span = Math.max(1, Math.min(state.spans.get(key) || 1, columns));
+    if (span < columns) entries.push({ label: "Widen", onClick: () => { state.spans.set(key, span + 1); render(); } });
+    if (span > 1) entries.push({ label: "Narrow", onClick: () => { state.spans.set(key, span - 1); render(); } });
+  }
   if (item.diffStat) entries.push({ label: "Diff", onClick: () => showModal("Diff stat · " + (item.name || item.id), item.diffStat) });
   if (item.summary) entries.push({ label: "Summary", onClick: () => showModal("Summary · " + (item.name || item.id), item.summary) });
   if (item.kind === "variant") entries.push({ label: "Output log", onClick: () => showOutput(item).catch((error) => showModal("Output · " + (item.name || item.id), error.message || error)) });
@@ -680,7 +691,6 @@ function openCardMenu(anchor, item, key) {
   if (entries.length) entries.push({ sep: true });
   entries.push({ label: "Close preview", danger: true, onClick: () => {
     state.closedIds.add(key);
-    state.layoutKey = "";
     render();
   } });
   openMenu(anchor, entries);
@@ -820,45 +830,13 @@ function fillSelect(select, options, selectedValue) {
   }
 }
 
-function defaultWidgetOptions(total) {
-  const columns = layoutColumnCount(total);
-  return {
-    w: Math.max(3, Math.floor(12 / columns)),
-    h: 7,
-    minW: 3,
-    minH: 4,
-    autoPosition: true,
-  };
-}
-
-function applyGridLayout(visibleItems) {
-  if (!state.grid) return;
-  const key = state.gridColumns + ":" + visibleItems.map((item) => itemKey(item)).join(",");
-  if (state.layoutKey === key) return;
-  state.layoutKey = key;
-  const columns = layoutColumnCount(visibleItems.length);
-  const width = Math.max(3, Math.floor(12 / columns));
-  state.grid.batchUpdate();
-  visibleItems.forEach((item, index) => {
-    const card = state.cards.get(itemKey(item));
-    if (!card) return;
-    state.grid.update(card, {
-      x: (index % columns) * width,
-      y: Math.floor(index / columns) * 7,
-      w: width,
-      h: 7,
-      minW: 3,
-      minH: 4,
-    });
-  });
-  state.grid.batchUpdate(false);
-}
-
-function layoutColumnCount(total) {
+// Effective column count, used to set the board grid and cap per-card spans. For "auto"
+// the CSS auto-fill decides the real count; this estimate just bounds Widen/Narrow.
+function activeColumnCount() {
   const normalized = normalizeGridColumns(state.gridColumns);
   if (normalized !== "auto") return normalized;
   const width = Math.max(320, window.innerWidth || 1440);
-  return Math.min(Math.max(1, total || 1), width >= 1500 ? 3 : width >= 980 ? 2 : 1);
+  return width >= 1500 ? 3 : width >= 980 ? 2 : 1;
 }
 
 function normalizeGridColumns(value) {
@@ -1055,8 +1033,9 @@ const ICON_PATHS = {
   reroll: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
   continue: '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a1 1 0 0 1 3 3l-9 9-3.5 1 1-3.5z"/>',
   accept: '<path d="M20 6 9 17l-5-5"/>',
+  focus: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  minimize: '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>',
   more: '<circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
-  grip: '<circle cx="9" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.4" fill="currentColor" stroke="none"/>',
 };
 
 function svgIcon(name) {
@@ -1064,7 +1043,7 @@ function svgIcon(name) {
 }
 
 function actionButton(cls, icon, title, options = {}) {
-  const classes = "icon-btn" + (options.primary ? " primary" : "") + " " + cls;
+  const classes = "icon-btn" + (options.primary ? " primary" : "") + (options.active ? " active" : "") + " " + cls;
   return '<button type="button" class="' + classes + '" title="' + escapeAttr(title) + '" aria-label="' + escapeAttr(title) + '"' + (options.disabled ? " disabled" : "") + '>' + svgIcon(icon) + '</button>';
 }
 
