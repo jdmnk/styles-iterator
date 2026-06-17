@@ -5,35 +5,59 @@ import "./styles.css";
 function App() {
   return (
     <main className="shell">
-      <section className="hero">
-        <p className="eyebrow">Styles Iterator Fixture</p>
-        <h1>Compare visual directions without touching main.</h1>
-        <p className="intro">
-          A small Vite and React app used to smoke-test worktree generation, guard checks, and the browser harness.
-        </p>
-        <div className="actions">
-          <a href="#features">View features</a>
-          <a href="#contact" className="secondary">Contact team</a>
+      <header className="topbar">
+        <a className="brand" href="/">Styles Iterator</a>
+        <nav className="topnav" aria-label="Primary">
+          <a href="#features">Features</a>
+          <a href="#contact">Contact</a>
+        </nav>
+      </header>
+
+      <section className="intro-block">
+        <div className="intro-copy">
+          <p className="kicker">Vite React fixture</p>
+          <h1>Compare UI directions without disturbing the app surface.</h1>
+          <p className="intro">
+            Built to smoke-test worktree generation, guard checks, and browser harness flows while keeping the product layer unchanged.
+          </p>
+        </div>
+        <div className="meta-panel" aria-label="Project notes">
+          <div>
+            <span>Scope</span>
+            <strong>Visual styling only</strong>
+          </div>
+          <div>
+            <span>Footprint</span>
+            <strong>Small, reviewable edits</strong>
+          </div>
+          <div>
+            <span>Behavior</span>
+            <strong>Static fixture, no logic changes</strong>
+          </div>
         </div>
       </section>
-      <section id="features" className="grid" aria-label="Features">
-        <article>
+
+      <section id="features" className="feature-list" aria-label="Features">
+        <article className="feature-card">
           <span>01</span>
           <h2>Fast setup</h2>
-          <p>Minimal files keep fixture runs quick and reviewable.</p>
+          <p>Minimal files keep each iteration quick to inspect and easy to compare.</p>
         </article>
-        <article>
+        <article className="feature-card">
           <span>02</span>
           <h2>Responsive surface</h2>
-          <p>Cards and typography give agents enough styling surface to modify.</p>
+          <p>Layout, spacing, and typography provide enough range for a meaningful style pass.</p>
         </article>
-        <article>
+        <article className="feature-card">
           <span>03</span>
           <h2>Static behavior</h2>
-          <p>No app logic, auth, APIs, or package scripts need to change during style iterations.</p>
+          <p>Routes, scripts, and application logic remain untouched during design exploration.</p>
         </article>
       </section>
-      <footer id="contact">example fixture</footer>
+
+      <footer id="contact">
+        <p>Example fixture for reviewing isolated style directions.</p>
+      </footer>
     </main>
   );
 }
