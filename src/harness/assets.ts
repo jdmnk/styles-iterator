@@ -110,6 +110,7 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   min-height: calc(100vh - 120px);
 }
 .card {
+  position: relative;
   display: grid;
   grid-template-rows: auto 1fr;
   height: var(--card-h, 520px);
@@ -121,6 +122,29 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
   box-shadow: var(--shadow);
 }
 .card.focused { grid-column: 1 / -1; height: var(--card-h-focus, 78vh); }
+.resize-handle {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 16px;
+  height: 16px;
+  z-index: 7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: nwse-resize;
+  border-radius: 5px;
+  color: var(--quiet);
+  opacity: 0.55;
+  transition: opacity 0.12s ease, color 0.12s ease, background 0.12s ease;
+  touch-action: none;
+}
+.resize-handle svg { width: 13px; height: 13px; pointer-events: none; }
+.card:hover .resize-handle { opacity: 0.9; color: var(--muted); }
+.resize-handle:hover { color: var(--text); background: color-mix(in srgb, var(--panel-2) 70%, transparent); }
+.card.focused .resize-handle { display: none; }
+.resize-shield { position: fixed; inset: 0; z-index: 90; cursor: nwse-resize; }
+body.resizing, body.resizing * { user-select: none !important; }
 .window-header {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -294,6 +318,7 @@ const state = {
   closedIds: new Set(),
   pendingIds: new Set(),
   spans: new Map(),
+  heights: new Map(),
   focusedKey: null,
   cards: new Map(),
   board: null,
@@ -572,9 +597,10 @@ function renderGrid(session) {
       card = document.createElement("article");
       card.className = "card";
       card.dataset.key = key;
-      card.innerHTML = '<div class="window-header"></div><div class="frame-shell"></div>';
+      card.innerHTML = '<div class="window-header"></div><div class="frame-shell"></div><div class="resize-handle" title="Drag to resize · double-click to reset">' + svgIcon("resize") + '</div>';
       state.cards.set(key, card);
       board.appendChild(card);
+      attachResize(card, key);
     }
     updateCard(card, item, viewport, scale);
     applyCardSpan(card, key, columns);
@@ -586,6 +612,7 @@ function renderGrid(session) {
     card.remove();
     state.cards.delete(key);
     state.spans.delete(key);
+    state.heights.delete(key);
     if (state.focusedKey === key) state.focusedKey = null;
   }
 
@@ -601,11 +628,70 @@ function applyCardSpan(card, key, columns) {
   if (state.focusedKey === key) {
     card.classList.add("focused");
     card.style.gridColumn = "1 / -1";
+    card.style.removeProperty("height");
     return;
   }
   card.classList.remove("focused");
   const span = Math.max(1, Math.min(state.spans.get(key) || 1, columns));
   card.style.gridColumn = span > 1 ? "span " + span : "auto";
+  const height = state.heights.get(key);
+  if (height) card.style.height = height + "px";
+  else card.style.removeProperty("height");
+}
+
+// Manual resize: a corner handle drives free height + column-snapped width. A full-screen
+// shield over the iframes during the drag keeps pointer events in the parent document, so
+// the interaction never drops when the cursor crosses a preview (the gridstack failure).
+function attachResize(card, key) {
+  const handle = card.querySelector(".resize-handle");
+  if (!handle) return;
+
+  handle.addEventListener("pointerdown", (event) => {
+    if (state.focusedKey === key || !state.board) return;
+    const columns = activeColumnCount();
+    const gap = 14;
+    const colStep = (state.board.clientWidth - (columns - 1) * gap) / columns + gap;
+    const rect = card.getBoundingClientRect();
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const startW = rect.width;
+    const startH = rect.height;
+    // The shield is only added once a real drag starts, so a plain click/double-click
+    // still lands on the handle (and the dblclick-to-reset below works).
+    let shield = null;
+
+    const move = (moveEvent) => {
+      if (!shield) {
+        if (Math.abs(moveEvent.clientX - startX) < 3 && Math.abs(moveEvent.clientY - startY) < 3) return;
+        shield = document.createElement("div");
+        shield.className = "resize-shield";
+        document.body.appendChild(shield);
+        document.body.classList.add("resizing");
+      }
+      const nextHeight = Math.max(220, Math.round(startH + (moveEvent.clientY - startY)));
+      state.heights.set(key, nextHeight);
+      card.style.height = nextHeight + "px";
+      const nextSpan = Math.max(1, Math.min(columns, Math.round((startW + (moveEvent.clientX - startX) + gap) / colStep)));
+      if ((state.spans.get(key) || 1) !== nextSpan) {
+        state.spans.set(key, nextSpan);
+        applyCardSpan(card, key, columns);
+      }
+    };
+    const up = () => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", up);
+      if (shield) shield.remove();
+      document.body.classList.remove("resizing");
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+  });
+
+  handle.addEventListener("dblclick", () => {
+    state.heights.delete(key);
+    state.spans.delete(key);
+    render();
+  });
 }
 
 function updateCard(card, item, viewport, scale) {
@@ -1036,6 +1122,7 @@ const ICON_PATHS = {
   focus: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
   minimize: '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>',
   more: '<circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
+  resize: '<path d="M20 20 8 20"/><path d="M20 20 20 8"/><path d="M20 20 13 13"/>',
 };
 
 function svgIcon(name) {

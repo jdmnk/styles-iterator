@@ -480,7 +480,7 @@ The harness starts at `http://127.0.0.1:8787` by default. It shows:
 - responsive viewport mode by default, plus fixed viewport presets
 - zoom control for fitting large viewports
 - a deterministic CSS-grid board with a column selector (auto/1–4)
-- per-card **Focus** to expand one preview to full width, plus **Widen/Narrow** column-span controls
+- per-card **Focus** to expand one preview to full width, **Widen/Narrow** column-span controls, and a drag-to-resize corner handle (free height + column-snapped width; double-click to reset)
 - close and reopen controls for preview windows
 - manual reload, plus opt-in auto reload
 - ready-only filtering
