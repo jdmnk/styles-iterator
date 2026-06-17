@@ -1,5 +1,5 @@
 type StylesIteratorConfig = {
-  agent?: "cursor" | "codex";
+  agent?: "cursor" | "codex" | "claude";
   count?: number;
   concurrency?: number;
   basePort?: number;
@@ -23,6 +23,16 @@ type StylesIteratorConfig = {
     reasoningEffort?: string;
     sandbox?: "read-only" | "workspace-write" | "danger-full-access" | string;
     approvalPolicy?: "untrusted" | "on-request" | "never" | string;
+    timeoutMs?: number;
+    env?: Record<string, string>;
+  };
+  claude?: {
+    bin?: string;
+    command?: string;
+    args?: string[];
+    model?: string;
+    outputFormat?: string;
+    permissionMode?: string;
     timeoutMs?: number;
     env?: Record<string, string>;
   };
@@ -68,11 +78,11 @@ type StylesIteratorConfig = {
 };
 
 export default {
-  count: 2,
-  concurrency: 2,
+  count: 3,
+  concurrency: 3,
   basePort: 47000,
   includeBaseline: true,
-  agent: "codex",
+  agent: "claude",
 
   cursor: {
     bin: "agent",
@@ -93,6 +103,19 @@ export default {
     // command: "codex exec --model {model} --config 'model_reasoning_effort=\"{reasoningEffort}\"' --config 'approval_policy=\"{approvalPolicy}\"' --sandbox {sandbox} --color never {prompt}",
   },
 
+  // Used when agent: "claude" (the default). Defaults to a cheap, fast model for iterative styling.
+  claude: {
+    bin: "claude",
+    model: "haiku",
+    outputFormat: "text",
+    permissionMode: "acceptEdits",
+    timeoutMs: 10 * 60_000,
+    // Use this instead if your Claude Code CLI shape differs:
+    // command: "claude -p --model {model} --permission-mode {permissionMode} --output-format {outputFormat} {prompt}",
+  },
+
+  // Example-app wiring: run styles-iterator from this examples/ directory against the
+  // bundled vite-react fixture in ./vite-react.
   app: {
     prepareCommand: "npm install --prefix vite-react --package-lock=false",
     devCommand:
@@ -118,13 +141,14 @@ export default {
   prompt: {
     base: `
 Generate one strong UI direction for this app.
-Focus on visual design only.
-Do not change product behavior, routes, APIs, auth, database code, or tests.
-Keep changes small enough to review.
+Focus on visual design and presentational code.
+Do not change product behavior, routes, APIs, auth, database code, or tests unless explicitly required for styling.
+Keep changes reviewable and coherent across the configured routes.
     `,
     variants: [
       "Minimal Swiss SaaS",
-      "Dark premium Linear-style",
+      "Neo-brutalist chaos — tons of color, crazy visuals, borderline psychotic",
+      "Dark elegant — high-craft and refined, soft depth, restrained accent, no pure black",
       "Warm editorial landing page",
       "Playful startup aesthetic",
       "Enterprise dashboard polish",
@@ -158,6 +182,6 @@ Keep changes small enough to review.
     persistServersOnExit: false,
     autoRefresh: false,
     autoRefreshIntervalMs: 10_000,
-    gridColumns: "auto",
+    gridColumns: 2,
   },
 } satisfies StylesIteratorConfig;

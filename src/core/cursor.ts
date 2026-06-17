@@ -27,11 +27,12 @@ export class CursorRunner {
     sessionId: string;
     logDir: string;
     cwd?: string;
+    prompt?: string;
     onSpawn?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
     onExit?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
   }): Promise<void> {
     const vars = {
-      prompt: input.variant.prompt,
+      prompt: input.prompt ?? input.variant.prompt,
       model: this.config.cursor.model,
       outputFormat: this.config.cursor.outputFormat,
       variantId: input.variant.id,

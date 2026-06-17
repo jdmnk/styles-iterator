@@ -2,7 +2,8 @@ import type { NormalizedConfig, StylesIteratorConfig } from "./types.js";
 
 const defaultVariantNames = [
   "Minimal Swiss SaaS",
-  "Dark premium Linear-style",
+  "Neo-brutalist chaos — tons of color, crazy visuals, borderline psychotic",
+  "Dark elegant — high-craft and refined, soft depth, restrained accent, no pure black",
   "Warm editorial landing page",
   "Playful startup aesthetic",
   "Enterprise dashboard polish",
@@ -16,7 +17,7 @@ export function normalizeConfig(input: StylesIteratorConfig = {}): NormalizedCon
   const variants = input.prompt?.variants?.length ? input.prompt.variants : defaultVariantNames;
 
   return {
-    agent: input.agent ?? "codex",
+    agent: input.agent ?? "claude",
     count,
     concurrency: Math.max(1, Math.floor(input.concurrency ?? Math.min(3, count))),
     basePort: input.basePort ?? 47000,
@@ -55,6 +56,25 @@ export function normalizeConfig(input: StylesIteratorConfig = {}): NormalizedCon
       approvalPolicy: input.codex?.approvalPolicy ?? "never",
       timeoutMs: input.codex?.timeoutMs ?? 10 * 60_000,
       env: input.codex?.env,
+    },
+    claude: {
+      bin: input.claude?.bin ?? "claude",
+      command: input.claude?.command,
+      args: input.claude?.args ?? [
+        "-p",
+        "--model",
+        "{model}",
+        "--permission-mode",
+        "{permissionMode}",
+        "--output-format",
+        "{outputFormat}",
+        "{prompt}",
+      ],
+      model: input.claude?.model ?? "haiku",
+      outputFormat: input.claude?.outputFormat ?? "text",
+      permissionMode: input.claude?.permissionMode ?? "acceptEdits",
+      timeoutMs: input.claude?.timeoutMs ?? 10 * 60_000,
+      env: input.claude?.env,
     },
     app: {
       prepareCommand: input.app?.prepareCommand,
@@ -113,7 +133,7 @@ export function normalizeConfig(input: StylesIteratorConfig = {}): NormalizedCon
       persistServersOnExit: input.harness?.persistServersOnExit ?? false,
       autoRefresh: input.harness?.autoRefresh ?? false,
       autoRefreshIntervalMs: normalizeRefreshInterval(input.harness?.autoRefreshIntervalMs),
-      gridColumns: normalizeGridColumns(input.harness?.gridColumns),
+      gridColumns: normalizeGridColumns(input.harness?.gridColumns ?? 2),
     },
   };
 }

@@ -26,11 +26,12 @@ export class CodexRunner {
     sessionId: string;
     logDir: string;
     cwd?: string;
+    prompt?: string;
     onSpawn?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
     onExit?: (process: { pid: number; command: string; cwd: string; logPath?: string }) => void | Promise<void>;
   }): Promise<void> {
     const vars = {
-      prompt: input.variant.prompt,
+      prompt: input.prompt ?? input.variant.prompt,
       model: this.config.codex.model,
       reasoningEffort: this.config.codex.reasoningEffort,
       sandbox: this.config.codex.sandbox,

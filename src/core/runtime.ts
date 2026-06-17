@@ -59,43 +59,54 @@ export async function startRuntimeServers(input: {
 
   const runnable = session.variants.filter((variant) => variant.commitSha);
   await runPool(runnable, config.concurrency, async (variant) => {
-    const childLog = log.child(variant.id);
-    try {
-      variant.status = "serving";
-      variant.error = undefined;
-      await saveSession(session);
-      const target = createDevServerTarget({
-        config,
-        sessionId: session.id,
-        variantId: variant.id,
-        cwd: variantProjectPath(session, variant.worktreePath),
-        port: variant.port,
-        logDir,
-      });
-      const tracker = withSpawnLogging(processTracker(session, "dev-server", variant.id), childLog);
-      logDevServerStart(childLog, target);
-      const started = await startDevServer({
-        cwd: target.cwd,
-        config,
-        variantId: variant.id,
-        sessionId: session.id,
-        port: target.port,
-        logDir,
-        ...tracker,
-      });
-      variant.url = started.url;
-      variant.runtime = { pid: started.process.pid, port: started.port, url: started.url, readyAt: nowIso(), logPath: started.process.logPath };
-      variant.status = "ready";
-      await saveSession(session);
-      childLog.info(`serving at ${childLog.url(started.url)}`);
-    } catch (error) {
-      variant.status = "failed";
-      variant.error = formatError(error);
-      await saveSession(session);
-      childLog.error(variant.error);
-    }
+    await startVariantDevServer({ session, variant, config, logDir, log });
     return variant;
   });
+}
+
+export async function startVariantDevServer(input: {
+  session: SessionManifest;
+  variant: SessionManifest["variants"][number];
+  config: NormalizedConfig;
+  logDir: string;
+  log: Logger;
+}): Promise<void> {
+  const { session, variant, config, logDir } = input;
+  const childLog = input.log.child(variant.id);
+  try {
+    variant.status = "serving";
+    variant.error = undefined;
+    await saveSession(session);
+    const target = createDevServerTarget({
+      config,
+      sessionId: session.id,
+      variantId: variant.id,
+      cwd: variantProjectPath(session, variant.worktreePath),
+      port: variant.port,
+      logDir,
+    });
+    const tracker = withSpawnLogging(processTracker(session, "dev-server", variant.id), childLog);
+    logDevServerStart(childLog, target);
+    const started = await startDevServer({
+      cwd: target.cwd,
+      config,
+      variantId: variant.id,
+      sessionId: session.id,
+      port: target.port,
+      logDir,
+      ...tracker,
+    });
+    variant.url = started.url;
+    variant.runtime = { pid: started.process.pid, port: started.port, url: started.url, readyAt: nowIso(), logPath: started.process.logPath };
+    variant.status = "ready";
+    await saveSession(session);
+    childLog.info(`serving at ${childLog.url(started.url)}`);
+  } catch (error) {
+    variant.status = "failed";
+    variant.error = formatError(error);
+    await saveSession(session);
+    childLog.error(variant.error);
+  }
 }
 
 export async function stopRuntimeServers(session: SessionManifest): Promise<void> {

@@ -2,7 +2,7 @@ import type { SessionManifest } from "../types.js";
 import { removeIfExists } from "../utils/fs.js";
 import { terminateProcess } from "../utils/process.js";
 import { deleteBranch, removeWorktree } from "./git.js";
-import { clearActiveProcesses, loadSessions, saveSession } from "./session.js";
+import { clearActiveProcesses, getStateRoot, loadSessions, saveSession } from "./session.js";
 
 export async function cleanupRepositoryProcesses(repoRoot: string): Promise<{ sessions: number; processes: number }> {
   let sessions = 0;
@@ -15,6 +15,23 @@ export async function cleanupRepositoryProcesses(repoRoot: string): Promise<{ se
     }
   }
   return { sessions, processes };
+}
+
+export async function cleanupAllSessions(input: {
+  repoRoot: string;
+  deleteBranches?: boolean;
+  purgeState?: boolean;
+}): Promise<{ sessions: number }> {
+  const sessions = await loadSessions(input.repoRoot);
+  for (const manifest of sessions) {
+    await cleanupSession({ manifest, deleteBranches: input.deleteBranches, purgeState: input.purgeState });
+  }
+  if (input.purgeState) {
+    // Remove the whole .styles-iterator directory, including any orphaned worktrees or
+    // session state left behind by interrupted runs.
+    await removeIfExists(getStateRoot(input.repoRoot));
+  }
+  return { sessions: sessions.length };
 }
 
 export async function cleanupSession(input: {

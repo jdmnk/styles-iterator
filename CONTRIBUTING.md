@@ -17,10 +17,10 @@ pnpm build
 node dist/cli.js --help
 ```
 
-Run the local validation before opening a pull request:
+Run the full local validation before opening a pull request (typecheck, build, and smoke tests — the same command CI runs):
 
 ```bash
-pnpm run check
+pnpm test
 ```
 
 ## Pull request guidelines

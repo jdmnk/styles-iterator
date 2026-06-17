@@ -4,11 +4,11 @@ import { getBooleanFlag, getNumberFlag, getRepeatedFlag, getStringFlag } from ".
 import { Logger } from "../utils/logger.js";
 import { assertPortsFree } from "../utils/port.js";
 import { installTerminationHandlers } from "../utils/termination.js";
-import { acceptVariant } from "../core/accept.js";
 import { cleanupRepositoryProcesses } from "../core/cleanup.js";
 import { findGitRoot } from "../core/git.js";
+import { buildHarnessHandlers } from "../core/generate.js";
 import { startHarness, type HarnessServer } from "../core/harness.js";
-import { portsForSession, startRuntimeServers, stopBaselineServerBeforeAccept, stopRuntimeServers } from "../core/runtime.js";
+import { portsForSession, startRuntimeServers, stopRuntimeServers } from "../core/runtime.js";
 import { loadSession, saveSession } from "../core/session.js";
 import { loadRuntimeContext } from "../config.js";
 import type { NormalizedConfig } from "../types.js";
@@ -44,12 +44,7 @@ export async function serveCommand(argv: ParsedArgv, log = new Logger()): Promis
     harness = await startHarness({
       config: context.config,
       getManifest: () => session,
-      onAccept: async (variantId, strategy) => {
-        await stopBaselineServerBeforeAccept(session);
-        const message = await acceptVariant({ repoRoot, manifest: session, variantId, strategy });
-        await saveSession(session);
-        return message;
-      },
+      ...buildHarnessHandlers({ repoRoot, session, config: context.config, logDir, log }),
     });
     session.harnessUrl = harness.url;
     await saveSession(session);
@@ -71,6 +66,10 @@ export async function serveCommand(argv: ParsedArgv, log = new Logger()): Promis
       await stopRuntimeServers(session);
     } else {
       await saveSession(session);
+    }
+
+    if (termination.requested) {
+      log.info(`Tip: run ${log.value("styles-iterator cleanup")} to remove generated worktrees and stop leftover processes (add ${log.value("--all")} to clear every session).`);
     }
   }
 }

@@ -37,8 +37,7 @@
     "examples",
     "README.md",
     "CHANGELOG.md",
-    "styles-iterator.config.example.ts",
-    "styles-iterator.config.example.mjs"
+    "styles-iterator.config.example.ts"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -55,7 +54,6 @@
   },
   "packageManager": "pnpm@10.26.2",
   "dependencies": {
-    "gridstack": "^12.6.0",
     "typescript": "^5.8.3"
   },
   "devDependencies": {

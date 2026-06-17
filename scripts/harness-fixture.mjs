@@ -1,14 +1,10 @@
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { harnessClientJs, harnessCss } from "../dist/harness/assets.js";
 
-const require = createRequire(import.meta.url);
 const outputPath = path.resolve(process.argv[2] || path.join(os.tmpdir(), "styles-iterator-harness-fixture.html"));
-const gridstackCss = await fs.readFile(require.resolve("gridstack/dist/gridstack.min.css"), "utf8");
-const gridstackJs = await fs.readFile(require.resolve("gridstack/dist/gridstack-all.js"), "utf8");
 
 const mockSession = {
   manifest: {
@@ -51,8 +47,23 @@ const mockSession = {
         worktreePath: "/tmp/styles-iterator-fixture/worktrees/v02",
         port: 47001,
         url: "http://127.0.0.1:47001",
-        status: "serving",
+        status: "ready",
         commitSha: "bbbbbbbb22222222",
+        iterationCount: 2,
+        diffStat: " src/App.tsx | 30 ++++++++++---",
+        summary: "Iterated twice.",
+      },
+      {
+        id: "v03-warm-editorial-landing-page",
+        name: "Warm editorial landing page",
+        prompt: "",
+        branchName: "styles-iterator/fixture/v03-warm-editorial-landing-page",
+        worktreePath: "/tmp/styles-iterator-fixture/worktrees/v03",
+        port: 47003,
+        url: "http://127.0.0.1:47003",
+        status: "generating",
+        commitSha: "cccccccc33333333",
+        progress: { changedCount: 4 },
       },
     ],
   },
@@ -76,7 +87,6 @@ const html = `<!doctype html>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>styles-iterator harness fixture</title>
-  <style>${gridstackCss}</style>
   <style>${harnessCss}</style>
 </head>
 <body>
@@ -99,10 +109,16 @@ const html = `<!doctype html>
       if (pathname === "/api/accept" && options.method === "POST") {
         return new Response("Accepted fixture variant.", { status: 200, headers: { "content-type": "text/plain" } });
       }
+      if (pathname === "/api/iterate" && options.method === "POST") {
+        const body = JSON.parse(options.body || "{}");
+        return new Response("Started " + (body.mode || "iterate") + " for " + (body.variantId || "variant") + ".", { status: 202, headers: { "content-type": "text/plain" } });
+      }
+      if (pathname === "/api/variation" && options.method === "POST") {
+        return new Response("Started a new variation.", { status: 202, headers: { "content-type": "text/plain" } });
+      }
       return new Response("Not found", { status: 404 });
     };
   </script>
-  <script>${gridstackJs}</script>
   <script>${harnessClientJs}</script>
 </body>
 </html>`;

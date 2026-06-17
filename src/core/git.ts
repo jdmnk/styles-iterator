@@ -104,6 +104,18 @@ export async function stageAll(cwd: string): Promise<void> {
   await runGit(cwd, ["add", "-A"]);
 }
 
+export async function resetHard(cwd: string, ref: string): Promise<void> {
+  await runGit(cwd, ["reset", "--hard", ref], { timeoutMs: 120_000 });
+}
+
+export async function resetSoft(cwd: string, ref: string): Promise<void> {
+  await runGit(cwd, ["reset", "--soft", ref], { timeoutMs: 120_000 });
+}
+
+export async function cleanUntracked(cwd: string): Promise<void> {
+  await runGit(cwd, ["clean", "-fd"], { timeoutMs: 120_000 });
+}
+
 export async function stagedDiffStat(cwd: string): Promise<string> {
   return await runGit(cwd, ["diff", "--cached", "--stat"]).catch(() => "");
 }
