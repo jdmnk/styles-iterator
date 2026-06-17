@@ -2,7 +2,7 @@ import type { NormalizedConfig, StylesIteratorConfig } from "./types.js";
 
 const defaultVariantNames = [
   "Minimal Swiss SaaS",
-  "Maximalist neon chaos — tons of color, crazy visuals, borderline psychotic",
+  "Neo-brutalist chaos",
   "Dark premium Linear-style — high-craft and refined, soft depth, no pure black",
   "Warm editorial landing page",
   "Playful startup aesthetic",
