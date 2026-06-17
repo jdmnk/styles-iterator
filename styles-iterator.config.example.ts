@@ -147,7 +147,7 @@ Keep changes small enough to review.
     variants: [
       "Minimal Swiss SaaS",
       "Maximalist neon chaos — tons of color, crazy visuals, borderline psychotic",
-      "Dark premium Linear-style",
+      "Dark premium Linear-style — high-craft and refined, soft depth, no pure black",
       "Warm editorial landing page",
       "Playful startup aesthetic",
       "Enterprise dashboard polish",
