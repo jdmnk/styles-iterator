@@ -18,6 +18,9 @@ export async function doctorCommand(argv: ParsedArgv, log = new Logger()): Promi
   if (context.config.agent === "codex") {
     log.info(`codex model: ${log.value(context.config.codex.model)}`);
     log.info(`codex reasoning: ${log.value(context.config.codex.reasoningEffort)}`);
+  } else if (context.config.agent === "claude") {
+    log.info(`claude model: ${log.value(context.config.claude.model)}`);
+    log.info(`claude permission mode: ${log.value(context.config.claude.permissionMode)}`);
   } else {
     log.info(`cursor model: ${log.value(context.config.cursor.model)}`);
   }
@@ -29,32 +32,19 @@ export async function doctorCommand(argv: ParsedArgv, log = new Logger()): Promi
   const status = await getStatusPorcelain(repoRoot);
   log.info(`worktree: ${log.status(status.trim() ? "dirty" : "clean")}`);
 
-  if (context.config.agent === "codex") {
-    if (context.config.codex.command) {
-      const result = await runShellCommand(`${context.config.codex.command.split(" ")[0]} --version`, { cwd: repoRoot, timeoutMs: 15_000 });
-      log.info(`codex command check: ${log.status(result.exitCode === 0 ? "ok" : "failed")}`);
-      if (result.stdout.trim()) log.info(result.stdout.trim());
-      if (result.stderr.trim()) log.info(result.stderr.trim());
-      return;
-    }
+  const agent = context.config.agent;
+  const agentConfig = agent === "codex" ? context.config.codex : agent === "claude" ? context.config.claude : context.config.cursor;
 
-    const result = await runCommandVector(context.config.codex.bin, ["--version"], { cwd: repoRoot, timeoutMs: 15_000 });
-    log.info(`codex binary: ${log.value(context.config.codex.bin)} ${log.status(result.exitCode === 0 ? "ok" : "failed")}`);
+  if (agentConfig.command) {
+    const result = await runShellCommand(`${agentConfig.command.split(" ")[0]} --version`, { cwd: repoRoot, timeoutMs: 15_000 });
+    log.info(`${agent} command check: ${log.status(result.exitCode === 0 ? "ok" : "failed")}`);
     if (result.stdout.trim()) log.info(result.stdout.trim());
     if (result.stderr.trim()) log.info(result.stderr.trim());
     return;
   }
 
-  if (context.config.cursor.command) {
-    const result = await runShellCommand(`${context.config.cursor.command.split(" ")[0]} --version`, { cwd: repoRoot, timeoutMs: 15_000 });
-    log.info(`cursor command check: ${log.status(result.exitCode === 0 ? "ok" : "failed")}`);
-    if (result.stdout.trim()) log.info(result.stdout.trim());
-    if (result.stderr.trim()) log.info(result.stderr.trim());
-    return;
-  }
-
-  const result = await runCommandVector(context.config.cursor.bin, ["--version"], { cwd: repoRoot, timeoutMs: 15_000 });
-  log.info(`cursor binary: ${log.value(context.config.cursor.bin)} ${log.status(result.exitCode === 0 ? "ok" : "failed")}`);
+  const result = await runCommandVector(agentConfig.bin, ["--version"], { cwd: repoRoot, timeoutMs: 15_000 });
+  log.info(`${agent} binary: ${log.value(agentConfig.bin)} ${log.status(result.exitCode === 0 ? "ok" : "failed")}`);
   if (result.stdout.trim()) log.info(result.stdout.trim());
   if (result.stderr.trim()) log.info(result.stderr.trim());
 }

@@ -3,6 +3,7 @@ import * as path from "node:path";
 import type { Logger } from "../utils/logger.js";
 import { nowIso } from "../utils/time.js";
 import { isPortFree } from "../utils/port.js";
+import { ClaudeCommandError, ClaudeRunner, formatClaudeErrorForDebug, isInterruptedClaudeError } from "./claude.js";
 import { CodexCommandError, CodexRunner, formatCodexErrorForDebug, isInterruptedCodexError } from "./codex.js";
 import { CursorCommandError, CursorRunner, formatCursorErrorForDebug, isInterruptedCursorError } from "./cursor.js";
 import { evaluateGuards } from "./guards.js";
@@ -48,6 +49,15 @@ export function createVariantGenerator(config: NormalizedConfig): VariantGenerat
       label: "Codex CLI",
       processKind: "codex",
       runVariant: (input) => codex.runVariant(input),
+    };
+  }
+
+  if (config.agent === "claude") {
+    const claude = new ClaudeRunner(config);
+    return {
+      label: "Claude Code CLI",
+      processKind: "claude",
+      runVariant: (input) => claude.runVariant(input),
     };
   }
 
@@ -313,11 +323,14 @@ function formatError(error: unknown): string {
   if (error instanceof CodexCommandError) {
     return process.env.STYLES_ITERATOR_DEBUG ? formatCodexErrorForDebug(error) : error.message;
   }
+  if (error instanceof ClaudeCommandError) {
+    return process.env.STYLES_ITERATOR_DEBUG ? formatClaudeErrorForDebug(error) : error.message;
+  }
   return process.env.STYLES_ITERATOR_DEBUG ? error.stack || error.message : error.message;
 }
 
 function isInterruptedGeneratorError(error: unknown): boolean {
-  return isInterruptedCursorError(error) || isInterruptedCodexError(error);
+  return isInterruptedCursorError(error) || isInterruptedCodexError(error) || isInterruptedClaudeError(error);
 }
 
 async function startFileChangeProgress(input: {

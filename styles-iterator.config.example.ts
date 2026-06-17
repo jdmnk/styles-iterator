@@ -1,5 +1,5 @@
 type StylesIteratorConfig = {
-  agent?: "cursor" | "codex";
+  agent?: "cursor" | "codex" | "claude";
   count?: number;
   concurrency?: number;
   basePort?: number;
@@ -23,6 +23,16 @@ type StylesIteratorConfig = {
     reasoningEffort?: string;
     sandbox?: "read-only" | "workspace-write" | "danger-full-access" | string;
     approvalPolicy?: "untrusted" | "on-request" | "never" | string;
+    timeoutMs?: number;
+    env?: Record<string, string>;
+  };
+  claude?: {
+    bin?: string;
+    command?: string;
+    args?: string[];
+    model?: string;
+    outputFormat?: string;
+    permissionMode?: string;
     timeoutMs?: number;
     env?: Record<string, string>;
   };
@@ -92,6 +102,18 @@ export default {
     timeoutMs: 10 * 60_000,
     // Use this instead if your Codex CLI shape differs:
     // command: "codex exec --model {model} --config 'model_reasoning_effort=\"{reasoningEffort}\"' --config 'approval_policy=\"{approvalPolicy}\"' --sandbox {sandbox} --color never {prompt}",
+  },
+
+  // Used when agent: "claude". Defaults to a cheap, fast model for iterative styling.
+  // The "haiku" alias always resolves to the current Haiku; pin a full id if you prefer.
+  claude: {
+    bin: "claude",
+    model: "haiku",
+    outputFormat: "text",
+    permissionMode: "acceptEdits",
+    timeoutMs: 10 * 60_000,
+    // Use this instead if your Claude Code CLI shape differs:
+    // command: "claude -p --model {model} --permission-mode {permissionMode} --output-format {outputFormat} {prompt}",
   },
 
   app: {

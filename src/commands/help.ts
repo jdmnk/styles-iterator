@@ -6,7 +6,7 @@ Generate multiple AI-produced UI variants in isolated git worktrees, run them on
 Usage:
   styles-iterator init [--format ts|mjs] [--force]
   styles-iterator doctor [--config <path>]
-  styles-iterator run [prompt] [--agent cursor|codex] [--count 3] [--concurrency 3] [--model <model>] [--no-open] [--no-serve]
+  styles-iterator run [prompt] [--agent cursor|codex|claude] [--count 3] [--concurrency 3] [--model <model>] [--no-open] [--no-serve]
   styles-iterator serve [session-id] [--config <path>] [--no-open]
   styles-iterator list [--session <id>]
   styles-iterator diff <variant-id> [--session <id>]
@@ -18,7 +18,7 @@ Common run flags:
   --concurrency, -j    Parallel agents / dev servers
   --base-port          First app port. Variants use base-port + index
   --route, -r          Add route to compare. Repeatable
-  --agent              Generator to run: cursor or codex
+  --agent              Generator to run: cursor, codex, or claude
   --model              Model for the selected agent
   --reasoning          Codex reasoning effort, default: low
   --allow-dirty        Do not require a clean base worktree beyond config edits

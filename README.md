@@ -18,7 +18,7 @@ Generate multiple AI-produced UI variants in isolated git worktrees, run them on
 Usage:
   styles-iterator init [--format ts|mjs] [--force]
   styles-iterator doctor [--config <path>]
-  styles-iterator run [prompt] [--agent cursor|codex] [--count 3] [--concurrency 3] [--model <model>] [--no-open] [--no-serve]
+  styles-iterator run [prompt] [--agent cursor|codex|claude] [--count 3] [--concurrency 3] [--model <model>] [--no-open] [--no-serve]
   styles-iterator serve [session-id] [--config <path>] [--no-open]
   styles-iterator list [--session <id>]
   styles-iterator diff <variant-id> [--session <id>]
@@ -41,7 +41,7 @@ Requirements:
 - Node.js 20.11 or newer
 - pnpm 10
 - Git
-- Codex CLI available as `codex`, or Cursor Agent CLI available as `agent` when `agent: "cursor"`
+- Codex CLI available as `codex` (default), Claude Code CLI available as `claude` when `agent: "claude"`, or Cursor Agent CLI available as `agent` when `agent: "cursor"`
 
 ## What It Does
 
@@ -49,7 +49,7 @@ The CLI will:
 
 1. require a clean base Git worktree by default, except for the loaded `styles-iterator.config.*`
 2. create one branch and Git worktree per variant under `.styles-iterator/worktrees/`
-3. run the configured agent against each worktree: Codex CLI with `gpt-5.4` low by default, or Cursor Agent when `agent: "cursor"`
+3. run the configured agent against each worktree: Codex CLI with `gpt-5.4` low by default, Claude Code CLI with the cheap `haiku` model when `agent: "claude"`, or Cursor Agent when `agent: "cursor"`
 4. run configured checks such as lint and typecheck
 5. commit each successful variant on its own branch
 6. run each variant on its own local port
@@ -157,6 +157,44 @@ export default {
 };
 ```
 
+## Install Claude Code CLI
+
+Claude Code CLI is optional and only needed when `agent: "claude"`. Install it with the official npm package:
+
+```bash
+npm install -g @anthropic-ai/claude-code
+```
+
+Then verify the CLI:
+
+```bash
+command -v claude
+claude --version
+```
+
+Authenticate once before running variants. Running `claude` interactively walks you through sign-in:
+
+```bash
+claude
+```
+
+For CI or other non-interactive environments, set an API key instead of the interactive login:
+
+```bash
+export ANTHROPIC_API_KEY="your_api_key_here"
+```
+
+Enable Claude in project config:
+
+```ts
+export default {
+  agent: "claude",
+  claude: {
+    model: "haiku",
+  },
+};
+```
+
 ## Initialize Config
 
 ```bash
@@ -197,6 +235,14 @@ export default {
     reasoningEffort: "low",
     sandbox: "workspace-write",
     approvalPolicy: "never",
+    timeoutMs: 10 * 60_000,
+  },
+
+  claude: {
+    bin: "claude",
+    model: "haiku",
+    outputFormat: "text",
+    permissionMode: "acceptEdits",
     timeoutMs: 10 * 60_000,
   },
 
@@ -330,6 +376,65 @@ Values inserted into `codex.command` are shell-quoted automatically. Supported t
 {reasoningEffort}
 {sandbox}
 {approvalPolicy}
+{variantId}
+{variantName}
+{sessionId}
+{port}
+```
+
+## Claude Code CLI Configuration
+
+Enable Claude Code with:
+
+```ts
+export default {
+  agent: "claude",
+};
+```
+
+The default Claude command is equivalent to:
+
+```bash
+claude -p --model haiku --permission-mode acceptEdits --output-format text "<prompt>"
+```
+
+`haiku` is the default model because it is fast and cheap for iterative styling work, and the alias always resolves to the current Haiku. Pin a full id like `claude-haiku-4-5-20251001` if you need a reproducible snapshot. Override it in config or on the CLI:
+
+```bash
+styles-iterator run --agent claude --model claude-sonnet-4-6 "Make the app feel more premium"
+```
+
+Aliases such as `haiku`, `sonnet`, and `opus` also work as `--model` values.
+
+The default permission mode is `acceptEdits`, so Claude Code can edit files in the generated worktree without prompting, but it does not auto-run arbitrary shell commands. Because `styles-iterator` works inside throwaway git worktrees, you can switch to `bypassPermissions` if a project needs the agent to run commands too:
+
+```ts
+export default {
+  agent: "claude",
+  claude: {
+    permissionMode: "bypassPermissions",
+  },
+};
+```
+
+If your installed Claude Code CLI uses a different command shape, configure it explicitly:
+
+```ts
+export default {
+  agent: "claude",
+  claude: {
+    command: "claude -p --model {model} --permission-mode {permissionMode} --output-format {outputFormat} {prompt}",
+  },
+};
+```
+
+Values inserted into `claude.command` are shell-quoted automatically. Supported template variables include:
+
+```text
+{prompt}
+{model}
+{outputFormat}
+{permissionMode}
 {variantId}
 {variantName}
 {sessionId}

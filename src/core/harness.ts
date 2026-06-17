@@ -161,17 +161,18 @@ function send(response: any, status: number, contentType: string, value: string,
   response.end(value);
 }
 
-async function findVariantOutputLog(manifest: SessionManifest, variantId: string): Promise<{ path: string; agent: "codex" | "cursor" } | undefined> {
+async function findVariantOutputLog(manifest: SessionManifest, variantId: string): Promise<{ path: string; agent: "codex" | "cursor" | "claude" } | undefined> {
   const candidates = [
     { path: path.join(manifest.stateDir, "logs", `${variantId}.codex.log`), agent: "codex" as const },
     { path: path.join(manifest.stateDir, "logs", `${variantId}.cursor.log`), agent: "cursor" as const },
+    { path: path.join(manifest.stateDir, "logs", `${variantId}.claude.log`), agent: "claude" as const },
   ];
   const existing = await Promise.all(candidates.map(async (candidate) => {
     const stat = await fs.stat(candidate.path).catch(() => undefined);
     return stat ? { ...candidate, mtimeMs: stat.mtimeMs } : undefined;
   }));
   return existing
-    .filter((candidate): candidate is { path: string; agent: "codex" | "cursor"; mtimeMs: number } => Boolean(candidate))
+    .filter((candidate): candidate is { path: string; agent: "codex" | "cursor" | "claude"; mtimeMs: number } => Boolean(candidate))
     .sort((a, b) => b.mtimeMs - a.mtimeMs)[0];
 }
 

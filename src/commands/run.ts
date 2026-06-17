@@ -110,11 +110,12 @@ function applyRunOverrides(config: NormalizedConfig, argv: ParsedArgv): void {
   const basePort = getNumberFlag(argv.flags, ["base-port"]);
   if (basePort !== undefined) config.basePort = Math.floor(basePort);
   const agent = getStringFlag(argv.flags, ["agent"]);
-  if (agent === "cursor" || agent === "codex") config.agent = agent;
-  else if (agent) throw new Error(`Unknown agent "${agent}". Expected "cursor" or "codex".`);
+  if (agent === "cursor" || agent === "codex" || agent === "claude") config.agent = agent;
+  else if (agent) throw new Error(`Unknown agent "${agent}". Expected "cursor", "codex", or "claude".`);
   const model = getStringFlag(argv.flags, ["model"]);
   if (model) {
     if (config.agent === "codex") config.codex.model = model;
+    else if (config.agent === "claude") config.claude.model = model;
     else config.cursor.model = model;
   }
   const reasoningEffort = getStringFlag(argv.flags, ["reasoning", "reasoning-effort"]);
