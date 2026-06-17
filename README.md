@@ -1,8 +1,14 @@
-# styles-iterator
+<p align="center">
+  <img src="assets/logo.svg" alt="styles-iterator" width="84" height="84" />
+</p>
 
-Generate, run, and visually compare AI-produced UI variants in isolated Git worktrees.
+<h1 align="center">styles-iterator</h1>
 
-`styles-iterator` is for frontend developers and product teams using Cursor Agent or Codex CLI who want to explore several visual directions for a real app without mixing speculative AI changes into the main worktree.
+<p align="center">Generate, run, and visually compare AI-produced UI variants in isolated Git worktrees.</p>
+
+<hr/><br/>
+
+`styles-iterator` is for frontend developers and product teams using Claude Code, Codex, or Cursor Agent who want to explore several visual directions at once and compare and iterate on them easily.
 
 ```bash
 styles-iterator run --count 3 --concurrency 3 "Make the app feel more premium, modern, and conversion-focused"
@@ -13,7 +19,7 @@ Example CLI surface:
 ```text
 styles-iterator
 
-Generate multiple AI-produced UI variants in isolated git worktrees, run them on separate ports, and compare them visually in a local browser harness.
+Generate multiple UI variants in isolated git worktrees, run them on separate ports, and compare them visually in a local browser harness.
 
 Usage:
   styles-iterator init [--format ts|mjs] [--force]
@@ -25,23 +31,6 @@ Usage:
   styles-iterator accept <variant-id> [--strategy cherry-pick|squash|apply] [--session <id>] [--cleanup]
   styles-iterator cleanup [session-id] [--delete-branches] [--purge]
 ```
-
-## Status
-
-This repository is ready for source installs. The npm package is not published yet, so do not use `npm install -g styles-iterator` until a release has been published and verified.
-
-Fastest path from a cloned checkout:
-
-```bash
-pnpm install --frozen-lockfile && pnpm build && node dist/cli.js --help
-```
-
-Requirements:
-
-- Node.js 20.11 or newer
-- pnpm 10
-- Git
-- Claude Code CLI available as `claude` (default), Codex CLI available as `codex` when `agent: "codex"`, or Cursor Agent CLI available as `agent` when `agent: "cursor"`
 
 ## What It Does
 
@@ -77,73 +66,32 @@ To run without linking:
 node dist/cli.js --help
 ```
 
+## Status
+
+This repository is ready for source installs. The npm package is not published yet, so do not use `npm install -g styles-iterator` until a release has been published and verified.
+
+Requirements:
+
+- Node.js 20.11 or newer
+- pnpm 10
+- Git
+- Claude Code CLI available as `claude` (default), Codex CLI available as `codex` when `agent: "codex"`, or Cursor Agent CLI available as `agent` when `agent: "cursor"`
+
 ## Install Cursor Agent CLI
 
-Cursor Agent is optional and only needed when `agent: "cursor"`. It is a separate tool from this package and is not installed by `pnpm install`.
+Cursor Agent is optional and only needed when `agent: "cursor"`. It is a separate tool from this package and is not installed by `pnpm install`. Install and authenticate it by following [Cursor's official CLI documentation](https://docs.cursor.com). After setup, make sure the `agent` command is on your `PATH` and signed in (`agent status`).
 
-Install it with Cursor's official installer:
+Notes:
 
-```bash
-curl https://cursor.com/install -fsS | bash
-```
-
-The current installer places versioned files under `~/.local/share/cursor-agent/versions/` and creates command symlinks in `~/.local/bin`. It creates both command names, pointing at the same executable:
-
-- `agent`, the current primary command
-- `cursor-agent`, a legacy compatibility command
-
-Make sure `~/.local/bin` is on your `PATH`, then verify the CLI:
-
-```bash
-export PATH="$HOME/.local/bin:$PATH"
-command -v agent
-agent --version
-```
-
-Add the same `PATH` line to your shell config, such as `~/.zshrc` or `~/.bashrc`, if a new terminal cannot find either command.
-
-Authenticate once before running variants. For local use, Cursor's browser login is the recommended flow:
-
-```bash
-agent login
-agent status
-```
-
-`agent login` opens your default browser and asks you to sign in with your Cursor account. If you run `agent` directly before logging in and it opens the browser, complete that flow, then return to the terminal and confirm with `agent status`.
-
-If you have an older Cursor Agent install that only exposes `cursor-agent`, update it with `cursor-agent update` or set `cursor.bin: "cursor-agent"` in `styles-iterator.config.*`.
-
-For CI or other non-interactive environments, do not use browser login. Generate a Cursor API key from the Cursor dashboard and set it before running `styles-iterator`:
-
-```bash
-export CURSOR_API_KEY="your_api_key_here"
-```
-
-The `cursor` shell command is different: it opens files and folders in the Cursor desktop app. `styles-iterator` needs Cursor Agent CLI, not the desktop launcher command.
+- If your install only exposes the legacy `cursor-agent` command, set `cursor.bin: "cursor-agent"` in `styles-iterator.config.*`.
+- For CI or other non-interactive environments, use a Cursor API key instead of browser login: `export CURSOR_API_KEY="your_api_key_here"`.
+- The `cursor` shell command (the desktop app launcher) is a different tool — `styles-iterator` needs the Cursor Agent CLI.
 
 ## Install Codex CLI
 
-Codex CLI is an optional generator, used when `agent: "codex"`. Install it with OpenAI's official installer:
+Codex CLI is an optional generator, used when `agent: "codex"`. Install and authenticate it by following [OpenAI's official Codex CLI documentation](https://github.com/openai/codex).
 
-```bash
-curl -fsSL https://chatgpt.com/codex/install.sh | sh
-```
-
-Then verify the CLI:
-
-```bash
-command -v codex
-codex --version
-```
-
-Authenticate once before running variants:
-
-```bash
-codex login
-codex doctor
-```
-
-The first interactive `codex` run also prompts you to sign in with a ChatGPT account or API key. For non-interactive `styles-iterator run` usage, complete login first or configure API-key auth in your Codex environment.
+For non-interactive `styles-iterator run` usage, complete the interactive `codex` sign-in first or configure API-key auth in your Codex environment.
 
 Enable Codex in project config:
 
@@ -159,32 +107,11 @@ export default {
 
 ## Install Claude Code CLI
 
-Claude Code CLI is the default generator. Install it with the official npm package:
+Claude Code CLI is the default generator. Install and authenticate it by following [Anthropic's official Claude Code documentation](https://docs.claude.com/en/docs/claude-code). Running `claude` once walks you through interactive sign-in.
 
-```bash
-npm install -g @anthropic-ai/claude-code
-```
+For CI or other non-interactive environments, set an API key instead of the interactive login: `export ANTHROPIC_API_KEY="your_api_key_here"`.
 
-Then verify the CLI:
-
-```bash
-command -v claude
-claude --version
-```
-
-Authenticate once before running variants. Running `claude` interactively walks you through sign-in:
-
-```bash
-claude
-```
-
-For CI or other non-interactive environments, set an API key instead of the interactive login:
-
-```bash
-export ANTHROPIC_API_KEY="your_api_key_here"
-```
-
-Enable Claude in project config:
+Enable Claude in project config (it is the default, so this is only needed when another agent is configured):
 
 ```ts
 export default {
@@ -279,7 +206,7 @@ styles-iterator cleanup [session-id] [--delete-branches] [--purge]
 
 After `styles-iterator run`, the CLI creates a session under `.styles-iterator/sessions/{sessionId}` and one Git worktree per variant under `.styles-iterator/worktrees/{sessionId}`.
 
-While a variant is at `running Cursor Agent` or `running Codex CLI`, the selected agent is generating changes inside that variant worktree. The terminal prints changed-file summaries as the worktree changes, and raw agent output is written to `.styles-iterator/sessions/{sessionId}/logs/{variantId}.cursor.log` or `.styles-iterator/sessions/{sessionId}/logs/{variantId}.codex.log`.
+While a variant is generating, the selected agent is producing changes inside that variant worktree. The terminal prints changed-file summaries as the worktree changes, and raw agent output is written per variant to `.styles-iterator/sessions/{sessionId}/logs/{variantId}.{claude,codex,cursor}.log`.
 Concurrent process prefixes are color-coded in terminals that support ANSI color. Set `NO_COLOR=1` to disable color or `FORCE_COLOR=1` to force it.
 
 When generation finishes, `styles-iterator` guards the changed files, runs configured checks, commits each successful variant on its generated branch, starts one dev server per ready variant plus the baseline, and opens the comparison harness.
@@ -311,7 +238,8 @@ If your installed Cursor Agent CLI uses a different command shape, configure it 
 ```ts
 export default {
   cursor: {
-    command: "agent -p --trust --model {model} --output-format {outputFormat} {prompt}",
+    command:
+      "agent -p --trust --model {model} --output-format {outputFormat} {prompt}",
     model: "Composer 2.5",
   },
 };
@@ -363,7 +291,8 @@ If your installed Codex CLI uses a different command shape, configure it explici
 export default {
   agent: "codex",
   codex: {
-    command: "codex exec --model {model} --config 'model_reasoning_effort=\"{reasoningEffort}\"' --config 'approval_policy=\"{approvalPolicy}\"' --sandbox {sandbox} --color never {prompt}",
+    command:
+      "codex exec --model {model} --config 'model_reasoning_effort=\"{reasoningEffort}\"' --config 'approval_policy=\"{approvalPolicy}\"' --sandbox {sandbox} --color never {prompt}",
   },
 };
 ```
@@ -423,7 +352,8 @@ If your installed Claude Code CLI uses a different command shape, configure it e
 export default {
   agent: "claude",
   claude: {
-    command: "claude -p --model {model} --permission-mode {permissionMode} --output-format {outputFormat} {prompt}",
+    command:
+      "claude -p --model {model} --permission-mode {permissionMode} --output-format {outputFormat} {prompt}",
   },
 };
 ```
@@ -521,7 +451,7 @@ When accepting from the live harness, the baseline dev server is stopped before 
 
 ## Example Vite/React App
 
-A small Vite and React fixture app lives in `examples/vite-react`. It is meant for local smoke testing and agent prompt iteration without bringing another repository into the loop.
+A small Vite and React fixture app lives in `examples/vite-react`. It is meant for local smoke testing and agent prompt iteration without bringing another repository into the loop. The accompanying `examples/styles-iterator.config.ts` is a ready-to-run config wired to that app; the root `styles-iterator.config.example.ts` is the generic starter template that `styles-iterator init` writes into your own project.
 
 Run the deterministic smoke test:
 
