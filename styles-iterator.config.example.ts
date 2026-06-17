@@ -68,8 +68,8 @@ type StylesIteratorConfig = {
 };
 
 export default {
-  count: 2,
-  concurrency: 2,
+  count: 3,
+  concurrency: 3,
   basePort: 47000,
   includeBaseline: true,
   agent: "codex",
@@ -107,7 +107,7 @@ export default {
     allowFailure: true,
   },
 
-  routes: ["/", "/pricing", "/dashboard"],
+  routes: ["/"],
   viewports: [
     { name: "desktop", width: 1440, height: 1000 },
     { name: "laptop", width: 1280, height: 900 },
