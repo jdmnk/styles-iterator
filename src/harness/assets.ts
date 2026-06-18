@@ -314,7 +314,7 @@ const state = {
   route: "/",
   viewportName: "responsive",
   scale: 0.75,
-  strategy: "cherry-pick",
+  strategy: "apply",
   readyOnly: false,
   fit: true,
   autoRefresh: false,
@@ -370,7 +370,12 @@ function isBusy(item) {
 }
 
 async function acceptVariant(variantId) {
-  const ok = confirm("Apply " + variantId + " to the main worktree with " + state.strategy + "?");
+  const note = state.strategy === "apply"
+    ? " (applied to the worktree, no commit — review and commit yourself)"
+    : state.strategy === "squash"
+      ? " (staged in the worktree, no commit)"
+      : " (commits onto the current branch)";
+  const ok = confirm("Apply " + variantId + " to the main worktree with " + state.strategy + note + "?");
   if (!ok) return;
   const response = await fetch("/api/accept", {
     method: "POST",
@@ -526,9 +531,9 @@ function renderHeader(session) {
   });
 
   fillSelect(header.querySelector("#strategy-select"), [
-    { value: "cherry-pick", label: "cherry-pick" },
-    { value: "squash", label: "squash" },
-    { value: "apply", label: "apply" },
+    { value: "apply", label: "apply — no commit" },
+    { value: "squash", label: "squash — staged" },
+    { value: "cherry-pick", label: "cherry-pick — commit" },
   ], state.strategy);
   header.querySelector("#strategy-select").addEventListener("change", (event) => {
     state.strategy = event.target.value;
