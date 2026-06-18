@@ -1,6 +1,6 @@
 <h1 align="center">styles-iterator</h1>
 
-<p align="center">Generate, run, and visually compare generated UI variants in isolated Git worktrees.</p>
+<p align="center">Generate, run, and visually compare AI-generated interface variants in isolated Git worktrees.</p>
 
 https://github.com/user-attachments/assets/7b17da9f-d63f-4b1c-b3e5-6c5783c30cb4
 
