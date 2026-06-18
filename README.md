@@ -6,6 +6,8 @@
 
 <p align="center">Generate, run, and visually compare AI-produced UI variants in isolated Git worktrees.</p>
 
+https://github.com/user-attachments/assets/7b17da9f-d63f-4b1c-b3e5-6c5783c30cb4
+
 <hr/><br/>
 
 `styles-iterator` is for frontend developers and product teams using Claude Code, Codex, or Cursor Agent who want to explore several visual directions at once and compare and iterate on them easily.
