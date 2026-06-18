@@ -1,6 +1,6 @@
 <h1 align="center">styles-iterator</h1>
 
-<p align="center">Generate, run, and visually compare AI-produced UI variants in isolated Git worktrees.</p>
+<p align="center">Generate, run, and visually compare generated UI variants in isolated Git worktrees.</p>
 
 https://github.com/user-attachments/assets/7b17da9f-d63f-4b1c-b3e5-6c5783c30cb4
 
@@ -11,6 +11,8 @@ https://github.com/user-attachments/assets/7b17da9f-d63f-4b1c-b3e5-6c5783c30cb4
 ```bash
 styles-iterator run --count 3 --concurrency 3 "Make the app feel more premium, modern, and conversion-focused"
 ```
+
+The quoted prompt is the **shared goal** applied to every variant. Each variant still gets a **distinct style direction** from the `prompt.variants` presets in your config (e.g. _Minimal Swiss SaaS_, _Neo-brutalist chaos_, _Dark elegant_), so the three windows above explore that goal three different ways. `--count` walks the preset list (wrapping if it runs out); `--concurrency` is how many generate in parallel. To explore one style instead, give `prompt.variants` a single entry or run with `--count 1`.
 
 Example CLI surface:
 
