@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="assets/logo.svg" alt="styles-iterator" width="84" height="84" />
-</p>
-
 <h1 align="center">styles-iterator</h1>
 
 <p align="center">Generate, run, and visually compare AI-produced UI variants in isolated Git worktrees.</p>
