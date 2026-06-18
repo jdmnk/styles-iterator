@@ -35,7 +35,7 @@ export const harnessCss = `
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); }
-#app { display: flex; flex-direction: column; min-height: 100%; }
+#app { display: flex; flex-direction: column; height: 100%; }
 
 .header {
   position: sticky;
