@@ -3,13 +3,15 @@ import * as path from "node:path";
 import { runShellCommand, shellQuote } from "../utils/command.js";
 import { ensureDir, pathExists, readTextIfExists } from "../utils/fs.js";
 
-export async function runGit(cwd: string, args: string[], options: { timeoutMs?: number; input?: string } = {}): Promise<string> {
+export async function runGit(cwd: string, args: string[], options: { timeoutMs?: number; input?: string; trim?: boolean } = {}): Promise<string> {
   const command = ["git", ...args.map(shellQuote)].join(" ");
   const result = await runShellCommand(command, { cwd, timeoutMs: options.timeoutMs ?? 120_000, input: options.input });
   if (result.exitCode !== 0) {
     throw new Error([`Git command failed: ${command}`, result.stderr.trim(), result.stdout.trim()].filter(Boolean).join("\n"));
   }
-  return result.stdout.trim();
+  // Porcelain status lines carry a significant leading column (a space for unstaged
+  // changes); callers can opt out of trimming so that column is not eaten.
+  return options.trim === false ? result.stdout : result.stdout.trim();
 }
 
 export async function findGitRoot(cwd: string): Promise<string> {
@@ -41,7 +43,7 @@ export async function getStatusPorcelain(repoRoot: string, options: { excludePat
   if (excludes.length) {
     args.push("--", ".", ...excludes.map((item) => `:(exclude)${item}`));
   }
-  return await runGit(repoRoot, args);
+  return await runGit(repoRoot, args, { trim: false });
 }
 
 export async function ensureCleanWorktree(repoRoot: string, options: { ignorePaths?: string[] } = {}): Promise<void> {

@@ -26,13 +26,16 @@ export const harnessCss = `
   --busy-bg: #1a2440;
   --radius: 10px;
   --radius-sm: 8px;
+  --card-h: clamp(420px, calc(100vh - 148px), 1040px);
+  --card-h-focus: calc(100vh - 132px);
   --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.22);
   background: var(--bg);
   color: var(--text);
 }
 * { box-sizing: border-box; }
-html, body { min-height: 100%; }
+html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); }
+#app { display: flex; flex-direction: column; height: 100%; }
 
 .header {
   position: sticky;
@@ -41,30 +44,28 @@ body { margin: 0; background: var(--bg); color: var(--text); }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px 14px;
   flex-wrap: wrap;
-  padding: 10px 16px;
+  padding: 8px 14px;
   background: color-mix(in srgb, var(--bg) 86%, black);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
 }
-.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand-mark {
-  width: 27px; height: 27px; flex: 0 0 auto;
+  width: 24px; height: 24px; flex: 0 0 auto;
   display: inline-flex; align-items: center; justify-content: center;
 }
 .brand-mark svg { width: 100%; height: 100%; display: block; }
-.brand-text { min-width: 0; display: grid; gap: 2px; }
+.brand-text { min-width: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 h1 { font-size: 13.5px; font-weight: 680; margin: 0; letter-spacing: -0.01em; white-space: nowrap; }
-.session-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.meta { color: var(--muted); font-size: 11.5px; }
+.meta { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
 .meta code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #c9c9d2; }
 .dot-sep { color: var(--quiet); }
 
 .toolbar { display: flex; align-items: center; gap: 0; flex-wrap: wrap; }
-.toolbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 34px; }
-.toolbar-group + .toolbar-group { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--border-soft); }
-.section-label { color: var(--quiet); font-size: 10.5px; font-weight: 680; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
+.toolbar-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-height: 32px; }
+.toolbar-group + .toolbar-group { margin-left: 10px; padding-left: 10px; border-left: 1px solid var(--border-soft); }
 label { display: inline-flex; align-items: center; gap: 6px; color: #d8d8dd; font-size: 12px; }
 .control { display: inline-flex; align-items: center; gap: 6px; }
 .control span, .toggle span { color: var(--muted); font-size: 11px; }
@@ -102,18 +103,21 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .closed-tray { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 12px; padding: 6px 16px 0; width: 100%; }
 .closed-tray button { padding: 6px 9px; font-size: 12px; }
 
-.workspace { padding: 16px; }
+.workspace { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px; }
 .board {
   display: grid;
   gap: 14px;
   align-items: start;
-  min-height: calc(100vh - 120px);
 }
+/* Fit mode: rows divide the visible height so every preview fits on screen at once. */
+.board.fit { height: 100%; align-items: stretch; grid-auto-rows: 1fr; }
+.board.fit .card, .board.fit .card.focused { height: auto; }
+.board.fit .resize-handle { display: none; }
 .card {
   position: relative;
   display: grid;
   grid-template-rows: auto 1fr;
-  height: var(--card-h, 520px);
+  height: var(--card-h);
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -195,6 +199,7 @@ body.resizing, body.resizing * { user-select: none !important; }
 .icon-btn.primary:disabled { background: transparent; border-color: transparent; }
 
 .frame-shell { position: relative; overflow: auto; background: #060608; min-height: 0; height: 100%; }
+.frame-scaler { position: relative; }
 iframe { display: block; border: 0; background: white; transform-origin: top left; }
 .frame-veil {
   position: absolute; inset: 0; z-index: 4;
@@ -311,6 +316,7 @@ const state = {
   scale: 0.75,
   strategy: "cherry-pick",
   readyOnly: false,
+  fit: true,
   autoRefresh: false,
   autoRefreshIntervalMs: 10000,
   autoRefreshTimer: null,
@@ -445,38 +451,33 @@ function renderHeader(session) {
       '<span class="brand-mark">' + BRAND_LOGO + '</span>',
       '<div class="brand-text">',
         '<h1>styles-iterator</h1>',
-        '<div class="session-line">',
-          '<span class="meta">session <code>' + escapeHtml(session.manifest.id) + '</code></span>',
-          '<span class="dot-sep">·</span>',
-          '<span class="meta">base <code>' + escapeHtml(session.manifest.baseBranch) + '</code> @ <code>' + escapeHtml(session.manifest.baseCommit.slice(0, 8)) + '</code></span>',
-          '<span class="dot-sep">·</span>',
-          '<span class="meta">' + visibleCount + ' visible' + (closed.length ? ', ' + closed.length + ' hidden' : '') + '</span>',
-        '</div>',
+        '<span class="dot-sep">·</span>',
+        '<span class="meta" title="Session id"><code>' + escapeHtml(session.manifest.id) + '</code></span>',
+        '<span class="dot-sep">·</span>',
+        '<span class="meta" title="Base branch and commit"><code>' + escapeHtml(session.manifest.baseBranch) + '</code>@<code>' + escapeHtml(session.manifest.baseCommit.slice(0, 8)) + '</code></span>',
+        closed.length ? '<span class="dot-sep">·</span><span class="meta">' + visibleCount + ' shown, ' + closed.length + ' hidden</span>' : '',
       '</div>',
     '</div>',
     '<div class="toolbar">',
       '<div class="toolbar-group">',
-        '<div class="section-label">View</div>',
-        '<label class="control"><span>Route</span><select id="route-select"></select></label>',
-        '<label class="control"><span>Viewport</span><select id="viewport-select"></select></label>',
-        state.viewportName !== "responsive" ? '<label class="control" title="Scale the fixed-size preview to fit"><span>Zoom</span><select id="scale-select"></select></label>' : '',
-        '<label class="control"><span>Grid</span><select id="grid-select"></select></label>',
+        '<label class="control" title="Route"><select id="route-select"></select></label>',
+        '<label class="control" title="Viewport"><select id="viewport-select"></select></label>',
+        state.viewportName !== "responsive" ? '<label class="control" title="Zoom — scale the fixed-size preview to fit"><select id="scale-select"></select></label>' : '',
+        '<label class="control" title="Grid columns"><select id="grid-select"></select></label>',
       '</div>',
       '<div class="toolbar-group">',
-        '<div class="section-label">Filter</div>',
-        '<label class="toggle"><input id="ready-only" type="checkbox" /><span>Ready only</span></label>',
-        '<label class="toggle"><input id="auto-refresh" type="checkbox" /><span>Auto reload</span></label>',
+        '<label class="toggle" title="Fit every preview in the viewport for side-by-side comparison"><input id="fit-toggle" type="checkbox" /><span>Fit</span></label>',
+        '<label class="toggle" title="Show only ready previews"><input id="ready-only" type="checkbox" /><span>Ready</span></label>',
+        '<label class="toggle" title="Periodically reload previews"><input id="auto-refresh" type="checkbox" /><span>Auto</span></label>',
       '</div>',
       '<div class="toolbar-group">',
-        '<div class="section-label">Apply</div>',
-        '<label class="control"><span>Mode</span><select id="strategy-select"></select></label>',
+        '<label class="control" title="Apply strategy"><select id="strategy-select"></select></label>',
       '</div>',
       '<div class="toolbar-group">',
-        '<div class="section-label">Actions</div>',
         '<div class="button-row">',
-          '<button id="new-variation" class="btn-primary">+ New variation</button>',
-          '<button id="reload-all">Reload all</button>',
-          '<button id="refresh">Refresh</button>',
+          '<button id="new-variation" class="btn-primary" title="Generate a new variation">+ New</button>',
+          '<button id="reload-all" title="Reload all previews">Reload</button>',
+          '<button id="refresh" title="Refresh status">Refresh</button>',
         '</div>',
       '</div>',
     '</div>',
@@ -533,6 +534,13 @@ function renderHeader(session) {
     state.strategy = event.target.value;
   });
 
+  const fitToggle = header.querySelector("#fit-toggle");
+  fitToggle.checked = state.fit;
+  fitToggle.addEventListener("change", () => {
+    state.fit = fitToggle.checked;
+    render();
+  });
+
   const readyOnly = header.querySelector("#ready-only");
   readyOnly.checked = state.readyOnly;
   readyOnly.addEventListener("change", () => {
@@ -580,6 +588,7 @@ function renderGrid(session) {
   const scale = Number(state.scale) || 1;
   const board = state.board;
   if (!board) return;
+  board.classList.toggle("fit", state.fit);
   const columns = activeColumnCount();
   board.style.gridTemplateColumns = state.gridColumns === "auto"
     ? "repeat(auto-fill, minmax(380px, 1fr))"
@@ -638,7 +647,8 @@ function applyCardSpan(card, key, columns) {
   const span = Math.max(1, Math.min(state.spans.get(key) || 1, columns));
   card.style.gridColumn = span > 1 ? "span " + span : "auto";
   const height = state.heights.get(key);
-  if (height) card.style.height = height + "px";
+  // In fit mode the grid sizes rows; manual heights only apply in free (scroll) mode.
+  if (!state.fit && height) card.style.height = height + "px";
   else card.style.removeProperty("height");
 }
 
@@ -855,35 +865,39 @@ function renderFrame(shell, input) {
     return;
   }
 
-  let frame = shell.querySelector("iframe");
-  if (!frame) {
+  let scaler = shell.querySelector(".frame-scaler");
+  let frame = scaler ? scaler.querySelector("iframe") : null;
+  if (!scaler || !frame) {
     shell.innerHTML = "";
+    scaler = document.createElement("div");
+    scaler.className = "frame-scaler";
     frame = document.createElement("iframe");
     frame.className = "preview-frame";
-    shell.appendChild(frame);
+    scaler.appendChild(frame);
+    shell.appendChild(scaler);
   }
 
   if (input.viewport.responsive) {
-    if (shell.dataset.frameSizeKey !== "responsive") {
-      shell.style.removeProperty("height");
-      shell.dataset.frameSizeKey = "responsive";
-    }
+    scaler.style.width = "100%";
+    scaler.style.height = "100%";
     frame.removeAttribute("width");
     frame.removeAttribute("height");
     frame.style.width = "100%";
     frame.style.height = "100%";
     frame.style.transform = "none";
   } else {
-    const sizeKey = input.viewport.name + ":" + input.scale;
-    if (shell.dataset.frameSizeKey !== sizeKey) {
-      shell.style.removeProperty("height");
-      shell.dataset.frameSizeKey = sizeKey;
-    }
-    frame.width = input.viewport.width;
-    frame.height = input.viewport.height;
-    frame.style.width = input.viewport.width + "px";
-    frame.style.height = input.viewport.height + "px";
-    frame.style.transform = "scale(" + input.scale + ")";
+    const w = input.viewport.width;
+    const h = input.viewport.height;
+    const s = input.scale;
+    // Size the wrapper to the scaled dimensions so a zoomed-out preview does not reserve
+    // its full unscaled height — that was the empty space below the iframe.
+    scaler.style.width = Math.round(w * s) + "px";
+    scaler.style.height = Math.round(h * s) + "px";
+    frame.width = w;
+    frame.height = h;
+    frame.style.width = w + "px";
+    frame.style.height = h + "px";
+    frame.style.transform = "scale(" + s + ")";
   }
 
   if (frame.dataset.src !== input.url) {
