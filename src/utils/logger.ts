@@ -120,7 +120,9 @@ function levelLabel(level: LogLevel): string {
 }
 
 function prefixColor(prefix: string): string {
-  const colors = ["36", "35", "34", "32", "33", "95", "96", "92", "93", "94"];
+  // Ordered so consecutive variants (v01, v02, v03, …) land on clearly different hues
+  // — cyan, yellow, magenta, green, … — instead of adjacent cyan/blue that look alike.
+  const colors = ["36", "33", "35", "32", "94", "95", "92", "93", "96", "34"];
   // Variant ids look like "v01-...", "v02-...". Color them by their index so the first
   // ten get distinct, non-repeating colors instead of hashing into accidental collisions.
   const numbered = /^v(\d+)/i.exec(prefix);
