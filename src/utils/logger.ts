@@ -125,7 +125,7 @@ function prefixColor(prefix: string): string {
   // ten get distinct, non-repeating colors instead of hashing into accidental collisions.
   const numbered = /^v(\d+)/i.exec(prefix);
   if (numbered) {
-    const index = Number.parseInt(numbered[1], 10) - 1;
+    const index = Number.parseInt(numbered[1] ?? "", 10) - 1;
     if (Number.isInteger(index) && index >= 0) return colors[index % colors.length] ?? "36";
   }
   let hash = 0;
