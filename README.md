@@ -2,7 +2,7 @@
 
 <p align="center">Generate, run, and visually compare AI-generated interface variants in isolated Git worktrees.</p>
 
-https://github.com/user-attachments/assets/7b17da9f-d63f-4b1c-b3e5-6c5783c30cb4
+https://github.com/user-attachments/assets/d1cd60b5-6169-4da3-a3ca-db0f183be235
 
 <hr/><br/>
 
