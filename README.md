@@ -1,4 +1,4 @@
-<h1 align="center">styles-iterator</h1>
+<h1 align="center">🎨 styles-iterator</h1>
 
 <p align="center">Generate, run, and visually compare AI-generated interface variants in isolated Git worktrees.</p>
 
